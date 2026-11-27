@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Keyflow - Typing Practice</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --panel: #fffdf8;
+      --ink: #1f2927;
+      --muted: #8a918d;
+      --line: #dfe3de;
+      --accent: #ed7557;
+      --accent-soft: #fbe0d7;
+      --correct: #1f2927;
+      --success: #16803a;
+      --success-muted: #5c8064;
+      --success-glow: rgba(22, 128, 58, 0.48);
+      --success-muted-glow: rgba(92, 128, 100, 0.38);
+      --wrong: #d94d52;
+      --shadow: 0 18px 50px rgba(44, 55, 51, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 18% 8%, rgba(237, 117, 87, 0.08), transparent 22rem),
+        var(--bg);
+    }
+
+    button, input { font: inherit; }
+
+    .shell {
+      width: min(1180px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    header {
+      height: 88px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      font-size: 20px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      color: white;
+      background: var(--ink);
+      box-shadow: 0 8px 18px rgba(31, 41, 39, 0.16);
+    }
+
+    .header-actions {
+      position: relative;
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-button {
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.55);
+      color: var(--ink);
+      cursor: pointer;
+      transition: 160ms ease;
+    }
+
+    .icon-button:hover {
+      transform: translateY(-2px);
+      border-color: #bdc5bf;
+    }
+
+    .settings-panel {
+      position: absolute;
+      top: calc(100% + 10px);
+      right: 0;
+      z-index: 20;
+      width: min(360px, calc(100vw - 32px));
+      max-height: calc(100vh - 110px);
+      overflow: auto;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .settings-panel[hidden] { display: none; }
+
+    .settings-panel-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .settings-panel-heading h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .settings-close {
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .setting-range {
+      display: block;
+      margin: 18px 0;
+    }
+
+    .setting-range-heading,
+    .setting-color {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .setting-range output {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+
+    .setting-range input[type="range"] {
+      width: 100%;
+      margin: 12px 0 0;
+      accent-color: var(--accent);
+    }
+
+    .settings-colors {
+      display: grid;
+      gap: 12px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+    }
+
+    .setting-color input {
+      width: 38px;
+      height: 30px;
+      padding: 2px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel);
+      cursor: pointer;
+    }
+
+    .settings-preview {
+      margin-top: 18px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(127, 127, 127, 0.04);
+    }
+
+    .settings-preview-title {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .settings-preview-text {
+      color: var(--untyped-color, #bbc0bc);
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-size: 17px;
+      line-height: 1.7;
+    }
+
+    .settings-preview-note {
+      display: block;
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .reset-settings {
+      width: 100%;
+      margin-top: 18px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--muted);
+      background: transparent;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .reset-settings:hover { color: var(--ink); }
+
+    main {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 18px;
+      padding: 28px 0 50px;
+    }
+
+    body.skill-test-active main {
+      padding-bottom: max(50px, 45vh);
+    }
+
+    .practice-card,
+    .side-card {
+      background: var(--panel);
+      border: 1px solid rgba(31, 41, 39, 0.07);
+      box-shadow: var(--shadow);
+    }
+
+    .practice-card {
+      min-height: 520px;
+      border-radius: 26px;
+      padding: 30px 38px 28px;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 44px;
+      margin-bottom: 30px;
+    }
+
+    .toolbar.skill-timer-toolbar {
+      position: sticky;
+      top: 8px;
+      z-index: 3;
+      padding: 8px 10px;
+      border-radius: 14px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .skill-timer-toolbar .status {
+      flex: 0 0 auto;
+      margin-left: auto;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .modes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #f8f7f2;
+    }
+
+    .skill-duration {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .skill-duration strong { color: var(--ink); }
+
+    .mode {
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 13px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .mode.active {
+      color: white;
+      background: var(--ink);
+      box-shadow: 0 4px 12px rgba(31, 41, 39, 0.14);
+    }
+
+    .practice-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin: -10px 0 28px;
+    }
+
+    .practice-types {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .practice-type {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 9px 16px;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      font-weight: 700;
+      transition: 160ms ease;
+    }
+
+    .practice-type:hover { border-color: #bdc5bf; }
+
+    .practice-type.active {
+      color: var(--accent);
+      border-color: var(--accent-soft);
+      background: var(--accent-soft);
+    }
+
+    .letter-control {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .letter-control select {
+      min-width: 118px;
+      padding: 9px 30px 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--ink);
+      background: var(--panel);
+      cursor: pointer;
+    }
+
+    .letter-control select:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .restart-button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+    }
+
+    .restart-button:hover { color: var(--ink); }
+
+    .typing-area {
+      position: relative;
+      min-height: 310px;
+      cursor: text;
+      outline: none;
+      overflow-anchor: none;
+    }
+
+    .word-hint,
+    .word-feedback {
+      min-height: 22px;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .word-hint kbd {
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      color: var(--ink);
+      background: var(--panel);
+      font: inherit;
+      font-weight: 700;
+    }
+
+    .word-feedback { color: var(--accent); font-weight: 700; }
+    .skill-story-title {
+      margin: 12px 0 8px;
+      font-size: 20px;
+    }
+
+    .word-progress {
+      margin-left: 10px;
+      color: var(--accent);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .typing-area.word-drill .text {
+      padding-top: 20px;
+      font-size: clamp(42px, 8vw, 72px);
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .text {
+      max-width: 800px;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-size: clamp(24px, 3vw, 34px);
+      line-height: 1.72;
+      letter-spacing: 0.1px;
+      color: var(--untyped-color, #bbc0bc);
+      user-select: none;
+    }
+
+    .char.correct {
+      color: var(--typed-color, var(--correct));
+      filter: none;
+    }
+    .char.wrong {
+      color: var(--wrong-color, var(--wrong));
+      background: rgba(217, 77, 82, 0.09);
+      border-radius: 3px;
+      filter: none;
+    }
+    .char.word-complete-correct {
+      color: var(--success);
+      filter: brightness(1.2) saturate(1.12);
+      text-shadow: 0 0 7px var(--success-glow);
+    }
+    .char.word-complete-incorrect {
+      color: var(--success-muted);
+      filter: brightness(1.14) saturate(1.12);
+      text-shadow: 0 0 6px var(--success-muted-glow);
+    }
+    .char.word-complete-incorrect.wrong {
+      color: var(--wrong-color, var(--wrong));
+      filter: none;
+      text-shadow: none;
+    }
+    .char:not(.correct):not(.wrong):not(.current) {
+      filter: var(--untyped-filter, none);
+    }
+    .char.current {
+      box-shadow: inset 2px 0 0 var(--cursor-color, var(--accent));
+      animation: blink 1s steps(1) infinite;
+    }
+
+    @keyframes blink { 50% { box-shadow: inset 2px 0 0 transparent; } }
+
+    #typingInput {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+      width: 1px;
+      height: 1px;
+    }
+
+    .card-footer {
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 20px;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .status strong {
+      color: var(--ink);
+      font-size: 20px;
+      margin-right: 6px;
+    }
+
+    .progress-track {
+      width: 160px;
+      height: 5px;
+      background: var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0;
+      border-radius: inherit;
+      background: var(--accent);
+      transition: width 150ms linear;
+    }
+
+    aside {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .side-card {
+      border-radius: 20px;
+      padding: 22px;
+    }
+
+    .side-card h2 {
+      margin: 0 0 18px;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      color: var(--muted);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .stat {
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #faf9f5;
+    }
+
+    .stat-value {
+      display: block;
+      font-size: 28px;
+      line-height: 1;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+
+    .stat-label {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .history-row {
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .history-row:last-child { border-bottom: 0; }
+    .history-row strong { margin-left: auto; color: var(--ink); white-space: nowrap; }
+
+    .history-heading {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .history-heading h2 { margin-bottom: 18px; }
+
+    .clear-history {
+      padding: 0;
+      border: 0;
+      color: var(--accent);
+      background: transparent;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .clear-history:hover { text-decoration: underline; }
+
+    .delete-session {
+      flex: 0 0 26px;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .delete-session:hover {
+      color: var(--wrong);
+      border-color: var(--wrong);
+    }
+
+    .done-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: rgba(255, 253, 248, 0.94);
+      border-radius: 14px;
+    }
+
+    .done-overlay.visible { display: flex; }
+    .done-overlay h2 { margin: 0 0 8px; font-size: 36px; }
+    .done-overlay p { margin: 0 0 20px; color: var(--muted); }
+    .done-overlay .feedback-message {
+      max-width: 32ch;
+      margin: 0 auto 20px;
+      color: var(--accent);
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    .try-again {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 18px;
+      color: white;
+      background: var(--accent);
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    body.dark {
+      --bg: #171b1a;
+      --panel: #202522;
+      --ink: #edf1ed;
+      --muted: #929d96;
+      --line: #343d38;
+      --correct: #edf1ed;
+      --success: #4ade80;
+      --success-muted: #7e9f83;
+      --success-glow: rgba(74, 222, 128, 0.48);
+      --success-muted-glow: rgba(126, 159, 131, 0.38);
+      --shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
+    }
+
+    body.dark .practice-card,
+    body.dark .side-card { border-color: #303831; }
+    body.dark .modes, body.dark .stat,
+    body.dark .icon-button { background: #262c28; }
+    body.dark .practice-type.active {
+      color: #ff9a7f;
+      border-color: #59382f;
+      background: #382923;
+    }
+    body.dark .done-overlay { background: rgba(32, 37, 34, 0.95); }
+
+    @media (max-width: 850px) {
+      main { grid-template-columns: minmax(0, 1fr); }
+      aside { display: grid; grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 600px) {
+      .shell { width: min(100% - 24px, 1180px); }
+      header { height: 72px; }
+      main { padding-top: 12px; }
+      .practice-card { padding: 20px; min-height: 480px; min-width: 0; }
+      .toolbar { flex-wrap: wrap; margin-bottom: 18px; }
+      .toolbar.skill-timer-toolbar { top: 6px; }
+      .modes { order: 2; flex: 1 1 100%; }
+      .mode { padding: 7px 9px; }
+      .practice-types { flex-wrap: wrap; }
+      .practice-controls {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        margin: 0 0 22px;
+      }
+      .practice-type { padding: 8px 12px; }
+      .letter-control {
+        width: 100%;
+        justify-content: space-between;
+        gap: 6px;
+        font-size: 12px;
+      }
+      .letter-control select {
+        flex: 1;
+        min-width: 0;
+        max-width: 190px;
+        padding: 8px 22px 8px 9px;
+      }
+      .restart-button span { display: none; }
+      .text { font-size: 22px; line-height: 1.75; }
+      .typing-area.word-drill .text {
+        font-size: clamp(32px, 12vw, 56px);
+        letter-spacing: 0.5px;
+      }
+      aside { grid-template-columns: 1fr; }
+      .side-card { min-width: 0; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .stat { min-width: 0; padding: 12px 8px; }
+      .stat-value { font-size: clamp(20px, 8vw, 28px); }
+      .progress-track { width: 100px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">K</div>
+        <span>Keyflow</span>
+      </div>
+      <div class="header-actions">
+        <button class="icon-button" id="themeButton" title="Toggle theme" aria-label="Toggle theme">
+          <span id="themeIcon">◐</span>
+        </button>
+        <button class="icon-button" id="settingsButton" title="Practice settings" aria-label="Open practice settings" aria-expanded="false" aria-controls="settingsPanel">
+          <span aria-hidden="true">⚙</span>
+        </button>
+        <section class="settings-panel" id="settingsPanel" role="dialog" aria-labelledby="settingsTitle" hidden>
+          <div class="settings-panel-heading">
+            <h2 id="settingsTitle">Practice settings</h2>
+            <button class="settings-close" id="settingsClose" type="button" aria-label="Close settings">×</button>
+          </div>
+          <label class="setting-range" for="blurSetting">
+            <span class="setting-range-heading">
+              <span>Blur untyped letters</span>
+              <output id="blurValue" for="blurSetting">0 px</output>
+            </span>
+            <input id="blurSetting" type="range" min="0" max="6" step="1" value="0">
+          </label>
+          <div class="settings-colors">
+            <label class="setting-color" for="typedColorSetting">
+              <span>Correctly typed letters</span>
+              <input id="typedColorSetting" type="color" aria-label="Typed letter color">
+            </label>
+            <label class="setting-color" for="untypedColorSetting">
+              <span>Not yet typed</span>
+              <input id="untypedColorSetting" type="color" aria-label="Untyped letter color">
+            </label>
+            <label class="setting-color" for="wrongColorSetting">
+              <span>Incorrect letters</span>
+              <input id="wrongColorSetting" type="color" aria-label="Incorrect letter color">
+            </label>
+            <label class="setting-color" for="cursorColorSetting">
+              <span>Typing cursor</span>
+              <input id="cursorColorSetting" type="color" aria-label="Typing cursor color">
+            </label>
+          </div>
+          <div class="settings-preview" aria-live="polite">
+            <span class="settings-preview-title">Text preview</span>
+            <div class="settings-preview-text"><span class="char correct">typed</span><span class="char"> upcoming</span><span class="char wrong"> typo</span><span class="char current"> cursor</span></div>
+            <small class="settings-preview-note">Correct-letter color also appears on the text after you type it.</small>
+          </div>
+          <button class="reset-settings" id="resetSettings" type="button">Reset settings</button>
+        </section>
+      </div>
+    </header>
+
+    <main>
+      <section class="practice-card">
+        <div class="toolbar">
+          <div class="modes" aria-label="Test duration">
+            <button class="mode" data-time="15" aria-label="15 seconds">15</button>
+            <button class="mode active" data-time="30" aria-label="30 seconds">30</button>
+            <button class="mode" data-time="60" aria-label="60 seconds">60</button>
+            <button class="mode" data-time="120" aria-label="120 seconds">120</button>
+            <button class="mode" data-time="180" aria-label="180 seconds">180</button>
+            <button class="mode" data-time="200" aria-label="200 seconds">200</button>
+          </div>
+          <div class="skill-duration" id="skillDuration" hidden>
+            Auto time: <strong id="skillDurationValue"></strong>
+          </div>
+          <button class="restart-button" id="restartButton" title="Restart test">
+            <span>Restart</span>
+            <strong>↻</strong>
+          </button>
+        </div>
+
+        <div class="practice-controls">
+          <div class="practice-types" role="group" aria-label="Practice type">
+            <button class="practice-type" data-practice="words">Words</button>
+            <button class="practice-type active" data-practice="sentences">Sentences</button>
+            <button class="practice-type" data-practice="skill">Skill Test</button>
+          </div>
+          <label class="letter-control" for="focusGroup">
+            Key group
+            <select id="focusGroup" aria-label="Choose a keyboard group for word or sentence practice">
+              <option value="all">All letters</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="typing-area" id="typingArea" tabindex="0" aria-label="Typing test">
+          <input id="typingInput" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type the displayed text">
+          <div class="word-hint" id="wordHint" hidden>Type all three words, then press <kbd>Enter</kbd> to check them.<br>try to get 35 accuracy<br><span class="word-progress" id="wordProgress">0/3</span></div>
+          <div class="word-hint" id="skillHint" hidden>Type three sentences, then press Enter to continue.</div>
+          <div class="word-feedback" id="wordFeedback" aria-live="polite"></div>
+          <h3 class="skill-story-title" id="skillStoryTitle" hidden></h3>
+          <div class="text" id="text"></div>
+          <div class="done-overlay" id="doneOverlay">
+            <div>
+              <h2 id="finalWpm">0 WPM</h2>
+              <p id="finalDetails">0% accuracy</p>
+              <p class="feedback-message" id="feedbackMessage" role="status"></p>
+              <button class="try-again" id="tryAgain">Try again</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-footer">
+          <div class="status"><strong id="timeLeft">30</strong> <span id="timeUnit">seconds</span></div>
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-bar" id="progressBar"></div>
+          </div>
+        </div>
+      </section>
+
+      <aside>
+        <section class="side-card">
+          <h2>Live stats</h2>
+          <div class="stats">
+            <div class="stat">
+              <span class="stat-value" id="wpm">0</span>
+              <span class="stat-label">WPM</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" id="accuracy">100%</span>
+              <span class="stat-label">Accuracy</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="side-card">
+          <div class="history-heading">
+            <h2>Recent sessions</h2>
+            <button class="clear-history" id="clearHistoryButton" type="button" hidden>Clear all</button>
+          </div>
+          <div id="history">
+            <div class="history-row"><span>No sessions yet</span></div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const passages = [
+      "a quiet morning gives every idea room to grow. Small steps become steady progress when practiced with patience and attention.",
+      "the city wakes slowly, streets filling with soft footsteps and distant conversations. Each new sound is a signal to begin.",
+      "clear thinking begins with a clear purpose. remove the distractions, choose one meaningful task, and give it your full attention.",
+      "every expert was once a beginner who decided to keep practicing. improvement rarely arrives in a single moment.",
+      "the keyboard hums beneath careful hands as words appear across the screen, one deliberate rhythm after another.",
+      "great work comes from curiosity, repetition, and the courage to try again after a difficult result.",
+      "beyond the window, clouds drift over rooftops while the room settles into a calm and comfortable silence."
+    ];
+    const skillTestStories = [
+      {
+        title: "The Seed Library",
+        text: "Each spring, Mira visited the small room beside the town library. A cabinet there held envelopes of seeds that neighbors could borrow. She chose beans and sunflowers, then planted them in a quiet patch behind her apartment. The first week brought only rain. The next week, tiny green shoots appeared. Mira placed a hand-written sign by the gate: Take a few seeds, leave a few flowers. Soon, children watered the beds, an older neighbor brought a bench, and a baker shared empty jars. By summer, the patch was full of color. Mira returned some seeds to the cabinet with a note: A small gift can grow into a garden for everyone."
+      },
+      {
+        title: "The Clock at the Station",
+        text: "At the village station, the clock always ran five minutes slow. Every morning, Mr. Vale opened his repair shop across the road and watched travelers miss their train. One day, a girl named Noor asked if she could help. They carried the clock down, cleaned its hands, and found a grain of sand caught near the gears. Mr. Vale removed it and set the time. The next morning, the clock chimed exactly as the train arrived. People began arriving early, and the platform felt calmer. Noor smiled when the conductor thanked them. Mr. Vale hung a note beneath the clock: Good timing is often careful work shared with a friend."
+      },
+      {
+        title: "The Paper Boat",
+        text: "After a storm, Eli found a paper boat in a puddle beside the park. A name and a street address were written on its sail. He followed the address to a blue house at the end of the lane. A young child answered the door and laughed with relief; the boat had sailed away from her porch. Eli helped fold a stronger boat from a clean sheet. They tested it in the stream, where it floated past reeds and stones. This time, the child wrote a new message on its sail: Thank you, captain. Eli walked home with wet shoes and a warm feeling, glad that a small note had led him to a new friend."
+      },
+      {
+        title: "The Window Seat",
+        text: "At the old library, the window seat was always empty on cloudy days. Lena sat there to read while the rain tapped on the glass. One afternoon, she noticed a small plant leaning toward the light. The pot was dry, so she asked the librarian for a cup of water. The plant lifted by morning. Lena returned each week, and soon other readers joined her. One brought a larger pot; another made a bright paper label with the plant's name, Fern. The quiet corner became a place to share books and stories. Months later, Lena found a note beside the window: Thank you for helping this room grow. She smiled and opened her book."
+      },
+      {
+        title: "The Hilltop Kite",
+        text: "Sam had built a kite from thin sticks and a sheet of yellow paper. On the first windy day, it rose above the hill, then dipped behind a tree. Sam wanted to pull hard, but Grandpa suggested waiting for the next breeze. They watched the grass bend and listened for wind in the leaves. When the air moved again, Sam eased the line forward. The kite climbed steadily, bright against the clouds. A neighbor waved from the path below. Sam let out more string, keeping the line loose but secure. On the walk home, he said the best part was learning when to act and when to wait."
+      },
+      {
+        title: "The Evening Market",
+        text: "Each year, the town held a small evening market in the square. This time, rain threatened to spoil the plans. Tessa and her friends carried the lanterns under the covered walkway and invited the musicians to play there. The food stalls followed, one by one. Soon, warm lights shone along the stone path, and the sound of a fiddle filled the air. People shared soup, traded handmade gifts, and made room for late arrivals. When the rain stopped, everyone stepped outside together. The square looked brighter than before, not because of the lanterns alone, but because so many people had helped."
+      }
+    ];
+    let skillStoryOrder = [];
+    let lastSkillStoryIndex = -1;
+    const wordBank = [
+      "able", "about", "acorn", "after", "again", "air", "almost", "always",
+      "amber", "animal", "answer", "apple", "artist", "awake", "balance",
+      "bamboo", "beach", "begin", "better", "bird", "bloom", "brave",
+      "bright", "button", "cabin", "camera", "careful", "center", "change",
+      "cheerful", "circle", "clear", "clever", "clock", "cloud", "coffee",
+      "color", "comet", "create", "curious", "dance", "daylight", "decide",
+      "delight", "different", "discover", "dream", "eager", "early", "earth",
+      "easy", "echo", "effort", "eight", "enjoy", "equal", "evening",
+      "example", "excellent", "explore", "extra", "fabric", "fair", "family",
+      "feather", "field", "finish", "flower", "focus", "forest", "forward",
+      "fresh", "friend", "gentle", "glad", "golden", "grace", "green",
+      "ground", "happy", "harbor", "health", "heart", "helpful", "honey",
+      "hope", "idea", "imagine", "improve", "inside", "island", "jacket",
+      "jazz", "journey", "joyful", "jump", "keep", "kind", "kitten",
+      "keyboard", "knowledge", "language", "laugh", "learn", "lemon", "light",
+      "listen", "little", "magic", "make", "maple", "meadow", "memory",
+      "minute", "morning", "mountain", "music", "nature", "nearby", "never",
+      "night", "notice", "number", "ocean", "orange", "orchard", "outside",
+      "paddle", "paper", "people", "perfect", "picture", "planet", "playful",
+      "pocket", "practice", "purple", "quality", "quick", "quiet", "quiz",
+      "rabbit", "rainbow", "reach", "reason", "relax", "remember", "rhythm",
+      "river", "safety", "school", "science", "shadow", "simple", "skill",
+      "smile", "smooth", "snowflake", "soft", "sound", "steady", "story",
+      "strong", "success", "sunlight", "table", "talent", "teacher", "thankful",
+      "thought", "thunder", "together", "tomorrow", "travel", "useful",
+      "usually", "value", "velvet", "village", "voice", "warm", "welcome",
+      "whisper", "window", "wonder", "woodland", "wonderful", "xylophone",
+      "yard", "year", "yellow", "young", "zebra", "zero", "zigzag", "zippy",
+      "ask", "asks", "dad", "add", "lad", "sad", "all", "fall", "lass", "salad", "jass",
+      "flak", "flaks", "flask", "flasks", "fads", "dads", "alas", "salsa",
+      "ska", "skas", "skald", "skalds", "ease", "else", "isle",
+      "life", "file", "side", "slide", "idle", "dial", "seal", "said",
+      "sail", "sale", "fade", "leaf", "lead", "feed", "feel", "fell",
+      "dies", "lie", "lies", "safe", "aside", "flail", "rule", "rude",
+      "read", "ride", "rise", "user", "fire", "fair", "fur", "rural",
+      "raise", "sure", "use", "sire", "dear", "dare", "fear", "real",
+      "rill", "ruse", "ruled", "rare", "rider", "used", "duel", "lure",
+      "stay", "study", "start", "style", "tired", "true", "ready", "daily",
+      "sister", "tidy", "trust", "salty", "dusty", "tasty", "today", "duty",
+      "dirty", "wood", "low", "wool", "tower", "row", "wow", "wolf",
+      "follow", "owl", "lowly", "yodel", "too", "quip", "quit", "quite",
+      "equip", "paper", "pepper", "proper", "pipe", "popular", "purpose",
+      "pause", "pose", "soup", "pope", "power", "appear", "high", "hug",
+      "huge", "guide", "ghost", "sight", "right", "night", "height", "fight",
+      "gift", "highway", "move", "movie", "very", "warm", "mover", "mild",
+      "mule", "value", "name", "number", "begin", "been", "bone", "brown",
+      "button", "brain", "branch", "bring", "blind", "blank", "become", "banner"
+    ];
+    const textElement = document.getElementById("text");
+    const typingArea = document.getElementById("typingArea");
+    const typingInput = document.getElementById("typingInput");
+    const durationModes = document.querySelector(".modes");
+    const skillDuration = document.getElementById("skillDuration");
+    const skillDurationValue = document.getElementById("skillDurationValue");
+    const timeLeftElement = document.getElementById("timeLeft");
+    const timeUnitElement = document.getElementById("timeUnit");
+    const toolbarElement = document.querySelector(".toolbar");
+    const timerStatusElement = timeLeftElement.closest(".status");
+    const cardFooterElement = document.querySelector(".card-footer");
+    const progressTrackElement = document.querySelector(".progress-track");
+    const wpmElement = document.getElementById("wpm");
+    const accuracyElement = document.getElementById("accuracy");
+    const progressBar = document.getElementById("progressBar");
+    const doneOverlay = document.getElementById("doneOverlay");
+    const historyElement = document.getElementById("history");
+    const clearHistoryButton = document.getElementById("clearHistoryButton");
+    const finalWpm = document.getElementById("finalWpm");
+    const finalDetails = document.getElementById("finalDetails");
+    const feedbackMessage = document.getElementById("feedbackMessage");
+    const focusGroup = document.getElementById("focusGroup");
+    const wordHint = document.getElementById("wordHint");
+    const skillHint = document.getElementById("skillHint");
+    const skillStoryTitle = document.getElementById("skillStoryTitle");
+    const wordFeedback = document.getElementById("wordFeedback");
+    const wordProgress = document.getElementById("wordProgress");
+    const headerActions = document.querySelector(".header-actions");
+    const settingsButton = document.getElementById("settingsButton");
+    const settingsPanel = document.getElementById("settingsPanel");
+    const settingsClose = document.getElementById("settingsClose");
+    const blurSetting = document.getElementById("blurSetting");
+    const blurValue = document.getElementById("blurValue");
+    const colorSettings = [
+      { id: "typedColorSetting", key: "typedColor", property: "--typed-color", fallback: "--correct" },
+      { id: "untypedColorSetting", key: "untypedColor", property: "--untyped-color", fallback: null },
+      { id: "wrongColorSetting", key: "wrongColor", property: "--wrong-color", fallback: "--wrong" },
+      { id: "cursorColorSetting", key: "cursorColor", property: "--cursor-color", fallback: "--accent" }
+    ];
+
+    function readPracticeSettings() {
+      const saved = JSON.parse(localStorage.getItem("keyflowSettings") || "{}");
+      const settings = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+      const blur = Number(settings.blur);
+      const validColor = value => typeof value === "string" && /^#[\da-f]{6}$/i.test(value) ? value : null;
+      return {
+        blur: Number.isFinite(blur) ? Math.round(Math.max(0, Math.min(6, blur))) : 0,
+        typedColor: validColor(settings.typedColor),
+        untypedColor: validColor(settings.untypedColor),
+        wrongColor: validColor(settings.wrongColor),
+        cursorColor: validColor(settings.cursorColor)
+      };
+    }
+
+    let practiceSettings = readPracticeSettings();
+
+    let passage = "";
+    let skillStoryText = "";
+    let skillSentenceGroups = [];
+    let skillSentenceCount = 0;
+    let skillGroupIndex = 0;
+    let skillStoryComplete = false;
+    let chars = [];
+    let practiceType = "sentences";
+    let selectedGroup = "all";
+    let wordTargets = [];
+    let wordAttempts = [];
+    let wordIndex = 0;
+    let sentenceTargets = [];
+    let sentenceAttempts = [];
+    let duration = 30;
+    let manualDuration = duration;
+    let timeLeft = duration;
+    let started = false;
+    let finished = false;
+    let timer = null;
+    let startedAt = 0;
+    let sessions = JSON.parse(localStorage.getItem("keyflowSessions") || "[]");
+
+    function renderText(typed = "") {
+      textElement.innerHTML = "";
+      chars = [...passage].map(character => {
+        const span = document.createElement("span");
+        span.className = "char";
+        span.textContent = character;
+        textElement.appendChild(span);
+        return span;
+      });
+      updateTypedText(typed);
+    }
+
+    function keepCursorVisible(cursorCenter) {
+      const viewportHeight = window.innerHeight;
+      const scrollBoundary = viewportHeight * 0.3;
+      if (cursorCenter >= scrollBoundary && cursorCenter <= viewportHeight - scrollBoundary) return;
+
+      const targetCenter = cursorCenter < scrollBoundary
+        ? viewportHeight * 0.4
+        : viewportHeight * 0.6;
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - viewportHeight);
+      const targetScroll = Math.max(
+        0,
+        Math.min(maxScroll, window.scrollY + cursorCenter - targetCenter)
+      );
+      const scrollDelta = targetScroll - window.scrollY;
+      if (Math.abs(scrollDelta) > 1) window.scrollTo(0, targetScroll);
+    }
+
+    function updateTypedText(typed) {
+      chars.forEach((span, index) => {
+        span.className = "char";
+        if (index < typed.length) {
+          span.classList.add(typed[index] === passage[index] ? "correct" : "wrong");
+        } else if (index === typed.length) {
+          span.classList.add("current");
+        }
+      });
+
+      let completedWords = 0;
+      for (const match of passage.matchAll(/[a-z]+/gi)) {
+        const word = match[0];
+        const wordStart = match.index;
+        const wordEnd = wordStart + word.length;
+        if (typed.length < wordEnd) continue;
+        completedWords++;
+        const wordClass = typed.slice(wordStart, wordEnd) === word
+          ? "word-complete-correct"
+          : "word-complete-incorrect";
+        for (let index = wordStart; index < wordEnd; index++) {
+          chars[index].classList.add(wordClass);
+        }
+      }
+      if (practiceType === "words") wordProgress.textContent = completedWords + "/3";
+
+      const cursor = chars[typed.length];
+      if (!cursor) return;
+      const bounds = cursor.getBoundingClientRect();
+      const cursorCenter = (bounds.top + bounds.bottom) / 2;
+      if (started) keepCursorVisible(cursorCenter);
+    }
+
+    function applyPracticeSettings() {
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty(
+        "--untyped-filter",
+        practiceSettings.blur ? "blur(" + practiceSettings.blur + "px)" : "none"
+      );
+      colorSettings.forEach(setting => {
+        if (practiceSettings[setting.key]) {
+          rootStyle.setProperty(setting.property, practiceSettings[setting.key]);
+        } else {
+          rootStyle.removeProperty(setting.property);
+        }
+      });
+    }
+
+    function syncSettingsControls() {
+      blurSetting.value = practiceSettings.blur;
+      blurValue.textContent = practiceSettings.blur + " px";
+      colorSettings.forEach(setting => {
+        const input = document.getElementById(setting.id);
+        const fallback = setting.fallback
+          ? getComputedStyle(document.body).getPropertyValue(setting.fallback).trim()
+          : "#bbc0bc";
+        input.value = practiceSettings[setting.key] || fallback;
+      });
+    }
+
+    function savePracticeSettings() {
+      localStorage.setItem("keyflowSettings", JSON.stringify(practiceSettings));
+    }
+
+    function getHomeRowKWords(words) {
+      return words.filter(word => word.includes("k"));
+    }
+
+    function createHomeRowLetterCounts() {
+      return { wordCount: 0, a: 0, s: 0, d: 0, f: 0, j: 0, k: 0, l: 0 };
+    }
+
+    function createLetterCounts(letters) {
+      return Object.fromEntries([...new Set(letters)].map(letter => [letter, 0]));
+    }
+
+    function pickBalancedWord(words, counts, letters) {
+      const balancedLetters = [...new Set(letters)];
+      const scoredWords = words.map(word => {
+        const nextCounts = { ...counts };
+        for (const letter of word) nextCounts[letter]++;
+        const target = balancedLetters.reduce((sum, letter) => sum + nextCounts[letter], 0) /
+          balancedLetters.length;
+        const score = balancedLetters.reduce(
+          (sum, letter) => sum + Math.pow(nextCounts[letter] - target, 2),
+          0
+        );
+        return { word, score };
+      });
+      const bestScore = Math.min(...scoredWords.map(item => item.score));
+      const bestWords = scoredWords.filter(item => Math.abs(item.score - bestScore) < 1e-9);
+      const word = bestWords[Math.floor(Math.random() * bestWords.length)].word;
+      for (const letter of word) counts[letter]++;
+      return word;
+    }
+
+    function pickBalancedHomeRowWord(words, counts) {
+      const balancedLetters = "sdfjkl";
+      const scoredWords = words.map(word => {
+        const nextCounts = { ...counts, wordCount: counts.wordCount + 1 };
+        for (const letter of word) nextCounts[letter]++;
+        const target = [...balancedLetters].reduce((sum, letter) => sum + nextCounts[letter], 0) /
+          balancedLetters.length;
+        const score = [...balancedLetters].reduce(
+          (sum, letter) => sum + Math.pow(nextCounts[letter] - target, 2),
+          3 * Math.pow(nextCounts.a - nextCounts.wordCount, 2)
+        );
+        return { word, score };
+      });
+      const bestScore = Math.min(...scoredWords.map(item => item.score));
+      const bestWords = scoredWords.filter(item => Math.abs(item.score - bestScore) < 1e-9);
+      const word = bestWords[Math.floor(Math.random() * bestWords.length)].word;
+      counts.wordCount++;
+      for (const letter of word) counts[letter]++;
+      return word;
+    }
+
+    function getWordsForDrill() {
+      let allowedLetters = "abcdefghijklmnopqrstuvwxyz";
+      let focusLetters = allowedLetters;
+      const isHomeRow = selectedGroup === "home";
+      if (selectedGroup !== "all") {
+        const selectedIndex = wordGroups.findIndex(group => group.id === selectedGroup);
+        const activeGroups = selectedIndex >= 0
+          ? wordGroups.slice(0, selectedIndex + 1)
+          : wordGroups;
+        allowedLetters = activeGroups.reduce((letters, group) => letters + group.letters, "");
+        focusLetters = wordGroups[selectedIndex]?.letters || allowedLetters;
+      }
+
+      const words = wordBank.filter(word => {
+        const letters = [...word];
+        return letters.every(letter => allowedLetters.includes(letter)) &&
+          letters.some(letter => focusLetters.includes(letter));
+      });
+      if (!words.length) throw new Error("No words are available for the selected keyboard group.");
+      const targets = [];
+      if (isHomeRow) {
+        const jWords = words.filter(word => word.includes("j"));
+        const kWords = getHomeRowKWords(words);
+        if (!jWords.length) throw new Error("No home-row J words are available for the selected keyboard group.");
+        if (!kWords.length) throw new Error("No home-row K words are available for the selected keyboard group.");
+        const counts = createHomeRowLetterCounts();
+        for (let index = 0; index < 24; index += 3) {
+          targets.push(
+            pickBalancedHomeRowWord(jWords, counts),
+            pickBalancedHomeRowWord(kWords, counts),
+            pickBalancedHomeRowWord(words, counts)
+          );
+        }
+      } else {
+        const counts = createLetterCounts(allowedLetters);
+        for (let index = 0; index < 24; index++) {
+          targets.push(pickBalancedWord(words, counts, allowedLetters));
+        }
+      }
+      return targets;
+    }
+
+    function getSentenceForDrill() {
+      if (selectedGroup !== "all") {
+        const selectedIndex = wordGroups.findIndex(group => group.id === selectedGroup);
+        const activeGroups = selectedIndex >= 0
+          ? wordGroups.slice(0, selectedIndex + 1)
+          : wordGroups;
+        const allowedLetters = activeGroups.reduce((letters, group) => letters + group.letters, "");
+        const focusLetters = wordGroups[selectedIndex]?.letters || allowedLetters;
+        const words = wordBank.filter(word =>
+          [...word].every(letter => allowedLetters.includes(letter)) &&
+          [...word].some(letter => focusLetters.includes(letter))
+        );
+
+        if (!words.length) throw new Error("No sentence words are available for the selected keyboard group.");
+
+        const sentenceLength = 9 + Math.floor(Math.random() * 5);
+        let sentenceWords;
+        if (selectedGroup === "home") {
+          const jWords = words.filter(word => word.includes("j"));
+          const kWords = getHomeRowKWords(words);
+          if (!jWords.length) throw new Error("No home-row J words are available for the selected keyboard group.");
+          if (!kWords.length) throw new Error("No home-row K words are available for the selected keyboard group.");
+          const counts = createHomeRowLetterCounts();
+          sentenceWords = Array.from({ length: sentenceLength }, (_, index) => {
+            const candidates = index % 3 === 0 ? jWords : index % 3 === 1 ? kWords : words;
+            return pickBalancedHomeRowWord(candidates, counts);
+          });
+        } else {
+          const counts = createLetterCounts(allowedLetters);
+          sentenceWords = Array.from({ length: sentenceLength }, () =>
+            pickBalancedWord(words, counts, allowedLetters)
+          );
+        }
+        sentenceWords[0] = sentenceWords[0].charAt(0).toUpperCase() + sentenceWords[0].slice(1);
+        return sentenceWords.join(" ") + ".";
+      }
+
+      const sentences = passages.flatMap(text => text.match(/[^.!?]+[.!?]+/g) || []);
+      return sentences[Math.floor(Math.random() * sentences.length)].trim();
+    }
+
+    function getSkillStoryForDrill() {
+      if (!skillStoryOrder.length) {
+        skillStoryOrder = skillTestStories.map((_, index) => index);
+        for (let index = skillStoryOrder.length - 1; index > 0; index--) {
+          const swapIndex = Math.floor(Math.random() * (index + 1));
+          [skillStoryOrder[index], skillStoryOrder[swapIndex]] =
+            [skillStoryOrder[swapIndex], skillStoryOrder[index]];
+        }
+        const lastIndex = skillStoryOrder.length - 1;
+        if (skillStoryOrder.length > 1 && skillStoryOrder[lastIndex] === lastSkillStoryIndex) {
+          const swapIndex = Math.floor(Math.random() * lastIndex);
+          [skillStoryOrder[lastIndex], skillStoryOrder[swapIndex]] =
+            [skillStoryOrder[swapIndex], skillStoryOrder[lastIndex]];
+        }
+      }
+
+      lastSkillStoryIndex = skillStoryOrder.pop();
+      return skillTestStories[lastSkillStoryIndex];
+    }
+
+    function getSkillSentenceGroups(storyText) {
+      const protectedText = storyText.replace(/\bMr\./g, "Mr<period>");
+      const sentences = protectedText.match(/[^.!?]+[.!?]+/g) || [protectedText];
+      const groups = [];
+      for (let index = 0; index < sentences.length; index += 3) {
+        groups.push(
+          sentences.slice(index, index + 3).join("").replace(/Mr<period>/g, "Mr.").trim()
+        );
+      }
+      return groups;
+    }
+
+    function countSkillSentences(storyText) {
+      const protectedText = storyText.replace(/\bMr\./g, "Mr<period>");
+      return (protectedText.match(/[^.!?]+[.!?]+/g) || [protectedText]).length;
+    }
+
+    function updateSkillHint(ready = false) {
+      const firstSentence = skillGroupIndex * 3 + 1;
+      const lastSentence = Math.min(firstSentence + 2, skillSentenceCount);
+      if (ready) {
+        skillHint.textContent = skillGroupIndex === skillSentenceGroups.length - 1
+          ? "Press Enter to finish the Skill Test."
+          : "Press Enter to continue to sentences " + (lastSentence + 1) + "-" +
+            Math.min(lastSentence + 3, skillSentenceCount) + ".";
+        return;
+      }
+      skillHint.textContent = "Type sentences " + firstSentence + "-" + lastSentence +
+        ", then press Enter to continue.";
+    }
+
+    function getSkillTestDuration(story) {
+      const recentWpmValues = sessions
+        .slice(0, 4)
+        .map(session => Number(session.wpm))
+        .filter(wpm => Number.isFinite(wpm) && wpm > 0);
+      const recentWpm = recentWpmValues.length
+        ? recentWpmValues.reduce((total, wpm) => total + wpm, 0) / recentWpmValues.length
+        : 30;
+      const wordCount = story.trim().split(/\s+/).length;
+      const estimatedSeconds = wordCount / recentWpm * 60 * 1.25;
+      const savedProgress = JSON.parse(localStorage.getItem("keyflowSkillProgress") || "null");
+      const completionRatio = savedProgress && typeof savedProgress === "object"
+        ? Number(savedProgress.completionRatio)
+        : NaN;
+      const progressAdjustment = Number.isFinite(completionRatio)
+        ? Math.max(0.8, Math.min(1.5, 1 + (0.85 - Math.min(1, Math.max(0, completionRatio))) * 0.6))
+        : 1;
+      return Math.max(30, Math.min(900, Math.ceil(estimatedSeconds * progressAdjustment)));
+    }
+
+    function formatSkillDuration(seconds) {
+      const minutes = Math.floor(seconds / 60);
+      const remainingSeconds = seconds % 60;
+      return minutes
+        ? minutes + " min " + remainingSeconds + " sec"
+        : seconds + " sec";
+    }
+
+    function formatRemainingTime(seconds) {
+      if (practiceType !== "skill") return String(seconds);
+      const minutes = Math.floor(seconds / 60);
+      const remainingSeconds = String(seconds % 60).padStart(2, "0");
+      return minutes + ":" + remainingSeconds;
+    }
+
+    function appendWordTargets() {
+      const words = getWordsForDrill();
+      for (let index = 0; index < words.length; index += 3) {
+        wordTargets.push(words.slice(index, index + 3).join(" "));
+      }
+    }
+
+    function startPassage() {
+      if (practiceType === "words") {
+        wordTargets = [];
+        wordAttempts = [];
+        wordIndex = 0;
+        appendWordTargets();
+        passage = wordTargets[wordIndex];
+        typingArea.classList.add("word-drill");
+        wordHint.hidden = false;
+        skillHint.hidden = true;
+        skillStoryTitle.hidden = true;
+        wordFeedback.textContent = "";
+      } else {
+        sentenceTargets = [];
+        sentenceAttempts = [];
+        if (practiceType === "skill") {
+          const story = getSkillStoryForDrill();
+          skillStoryText = story.text;
+          skillSentenceGroups = getSkillSentenceGroups(skillStoryText);
+          skillSentenceCount = countSkillSentences(skillStoryText);
+          skillGroupIndex = 0;
+          skillStoryComplete = false;
+          passage = skillSentenceGroups[skillGroupIndex];
+          skillStoryTitle.textContent = story.title;
+          skillStoryTitle.hidden = false;
+          skillHint.hidden = false;
+          updateSkillHint();
+        } else {
+          skillStoryText = "";
+          skillSentenceGroups = [];
+          skillSentenceCount = 0;
+          skillGroupIndex = 0;
+          skillStoryComplete = false;
+          passage = getSentenceForDrill();
+          skillStoryTitle.hidden = true;
+          skillHint.hidden = true;
+        }
+        typingArea.classList.remove("word-drill");
+        wordHint.hidden = true;
+        wordFeedback.textContent = "";
+      }
+      renderText();
+    }
+
+    function resetTest() {
+      clearInterval(timer);
+      started = false;
+      finished = false;
+      startedAt = 0;
+      typingInput.value = "";
+      wpmElement.textContent = "0";
+      accuracyElement.textContent = "100%";
+      progressBar.style.width = "0";
+      doneOverlay.classList.remove("visible");
+      feedbackMessage.textContent = "";
+      focusGroup.disabled = practiceType === "skill";
+      focusGroup.closest(".letter-control").hidden = practiceType === "skill";
+      document.body.classList.toggle("skill-test-active", practiceType === "skill");
+      startPassage();
+      duration = practiceType === "skill" ? getSkillTestDuration(skillStoryText) : manualDuration;
+      durationModes.hidden = practiceType === "skill";
+      skillDuration.hidden = practiceType !== "skill";
+      if (practiceType === "skill") {
+        skillDurationValue.textContent = formatSkillDuration(duration);
+        toolbarElement.classList.add("skill-timer-toolbar");
+        toolbarElement.appendChild(timerStatusElement);
+      } else {
+        toolbarElement.classList.remove("skill-timer-toolbar");
+        cardFooterElement.insertBefore(timerStatusElement, progressTrackElement);
+      }
+      timeLeft = duration;
+      timeLeftElement.textContent = formatRemainingTime(timeLeft);
+      timeUnitElement.textContent = practiceType === "skill" ? "remaining" : "seconds";
+      typingArea.focus();
+    }
+
+    function getStats() {
+      const isWordDrill = practiceType === "words";
+      const attempts = isWordDrill
+        ? [...wordAttempts, typingInput.value]
+        : [...sentenceAttempts, typingInput.value];
+      let correct = 0;
+      let typedLength = 0;
+      attempts.forEach((typed, attemptIndex) => {
+        const target = isWordDrill
+          ? wordTargets[attemptIndex]
+          : sentenceTargets[attemptIndex] || passage;
+        if (!target) return;
+        typedLength += isWordDrill && attemptIndex < wordAttempts.length
+          ? Math.max(typed.length, target.length)
+          : typed.length;
+        for (let i = 0; i < typed.length && i < target.length; i++) {
+          if (typed[i] === target[i]) correct++;
+        }
+      });
+
+      const accuracy = typedLength ? Math.round((correct / typedLength) * 100) : 100;
+      const elapsedMilliseconds = startedAt ? Math.max(0, Date.now() - startedAt) : 0;
+      const wpm = elapsedMilliseconds >= 1000
+        ? Math.round((correct / 5) / (elapsedMilliseconds / 60000))
+        : 0;
+      return { typedLength, correct, accuracy, wpm };
+    }
+
+    function updateLiveStats() {
+      const stats = getStats();
+      wpmElement.textContent = stats.wpm;
+      accuracyElement.textContent = stats.accuracy + "%";
+      const progress = Math.min(100, ((duration - timeLeft) / duration) * 100);
+      progressBar.style.width = progress + "%";
+    }
+
+    function startTest() {
+      if (started || finished) return;
+      started = true;
+      startedAt = Date.now();
+      timer = setInterval(() => {
+        timeLeft--;
+        timeLeftElement.textContent = formatRemainingTime(timeLeft);
+        updateLiveStats();
+        if (timeLeft <= 0) finishTest();
+      }, 1000);
+    }
+
+    function finishTest() {
+      if (finished) return;
+      finished = true;
+      clearInterval(timer);
+      const stats = getStats();
+      if (practiceType === "skill") {
+        const typedLength = sentenceAttempts.reduce((total, attempt) => total + attempt.length, 0) +
+          typingInput.value.length;
+        const completionRatio = skillStoryComplete
+          ? 1
+          : skillStoryText.length
+            ? Math.min(1, typedLength / skillStoryText.length)
+          : 0;
+        localStorage.setItem("keyflowSkillProgress", JSON.stringify({ completionRatio }));
+      }
+      finalWpm.textContent = stats.wpm + " WPM";
+      finalDetails.textContent = stats.accuracy + "% accuracy";
+      const completedBeforeTime = practiceType === "skill"
+        ? skillStoryComplete && timeLeft > 0
+        : practiceType === "words"
+          ? wordAttempts.length > 0
+          : sentenceAttempts.length > 0;
+      feedbackMessage.textContent = stats.accuracy < 80
+        ? "You must focus on accuracy before speed."
+        : completedBeforeTime
+          ? "Good job! You typed the text very well. Keep it up!"
+          : "You need to increase your typing speed.";
+      doneOverlay.classList.add("visible");
+
+      sessions.unshift({
+        wpm: stats.wpm,
+        accuracy: stats.accuracy,
+        date: new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })
+      });
+      sessions = sessions.slice(0, 4);
+      localStorage.setItem("keyflowSessions", JSON.stringify(sessions));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      clearHistoryButton.hidden = sessions.length === 0;
+      if (!sessions.length) {
+        historyElement.innerHTML = '<div class="history-row"><span>No sessions yet</span></div>';
+        return;
+      }
+      historyElement.innerHTML = sessions.map((session, index) => `
+        <div class="history-row">
+          <span>${session.date}</span>
+          <strong>${session.wpm} WPM · ${session.accuracy}%</strong>
+          <button class="delete-session" type="button" data-session-index="${index}" aria-label="Delete recent session ${index + 1}" title="Delete session">×</button>
+        </div>
+      `).join("");
+    }
+
+    historyElement.addEventListener("click", event => {
+      const button = event.target.closest("button[data-session-index]");
+      if (!button) return;
+      const index = Number(button.dataset.sessionIndex);
+      if (!Number.isInteger(index) || index < 0 || index >= sessions.length) return;
+      sessions.splice(index, 1);
+      localStorage.setItem("keyflowSessions", JSON.stringify(sessions));
+      renderHistory();
+    });
+
+    clearHistoryButton.addEventListener("click", () => {
+      if (!window.confirm("Delete all recent sessions?")) return;
+      sessions = [];
+      localStorage.setItem("keyflowSessions", JSON.stringify(sessions));
+      renderHistory();
+    });
+
+    typingArea.addEventListener("click", () => typingInput.focus({ preventScroll: true }));
+    typingArea.addEventListener("keydown", event => {
+      const isTypingTarget = event.target === typingArea || event.target === typingInput;
+      if (isTypingTarget && document.activeElement !== typingInput &&
+          !event.metaKey && !event.ctrlKey && !event.altKey) {
+        typingInput.focus({ preventScroll: true });
+      }
+
+      if (event.key !== "Enter" || finished || !isTypingTarget) return;
+      if (practiceType === "skill") {
+        event.preventDefault();
+        event.stopPropagation();
+        const typed = typingInput.value;
+        if (typed.length !== passage.length) {
+          skillHint.textContent = typed.length < passage.length
+            ? "Finish typing the displayed sentences before pressing Enter."
+            : "Type only the displayed sentences before pressing Enter.";
+          return;
+        }
+
+        startTest();
+        sentenceTargets.push(passage);
+        sentenceAttempts.push(typed);
+        typingInput.value = "";
+        skillGroupIndex++;
+        if (skillGroupIndex >= skillSentenceGroups.length) {
+          skillStoryComplete = true;
+          finishTest();
+          return;
+        }
+        passage = skillSentenceGroups[skillGroupIndex];
+        updateSkillHint();
+        renderText();
+        updateLiveStats();
+        return;
+      }
+      if (practiceType !== "words") return;
+      event.preventDefault();
+      const typed = typingInput.value;
+      const typedWords = typed.trim().split(/\s+/).filter(Boolean);
+      if (typedWords.length < 3) {
+        wordFeedback.textContent = "Type all three words before pressing Enter.try to get 35 accuracy";
+        return;
+      }
+      if (typedWords.length > 3) {
+        wordFeedback.textContent = "Type only the three displayed words before pressing Enter.";
+        return;
+      }
+
+      startTest();
+      const target = wordTargets[wordIndex];
+      wordAttempts.push(typed);
+      wordFeedback.textContent = typed.trim() === target ? "Correct!" : "Target words: " + target;
+      wordIndex++;
+      if (wordIndex >= wordTargets.length) appendWordTargets();
+      passage = wordTargets[wordIndex];
+      typingInput.value = "";
+      renderText();
+      updateLiveStats();
+    });
+
+    typingInput.addEventListener("input", () => {
+      if (finished) return;
+      startTest();
+      const typed = typingInput.value;
+      wordFeedback.textContent = "";
+
+      if (practiceType === "words") {
+        updateTypedText(typed);
+        updateLiveStats();
+        return;
+      }
+
+      if (practiceType === "skill") {
+        updateTypedText(typed);
+        updateSkillHint(typed.length === passage.length);
+        updateLiveStats();
+        return;
+      }
+
+      let remaining = typed;
+      let completedSentence = false;
+      while (remaining.length >= passage.length) {
+        sentenceTargets.push(passage);
+        sentenceAttempts.push(remaining.slice(0, passage.length));
+        remaining = remaining.slice(passage.length);
+        passage = getSentenceForDrill();
+        completedSentence = true;
+      }
+
+      if (completedSentence) {
+        typingInput.value = remaining;
+        renderText(remaining);
+      } else {
+        updateTypedText(typed);
+      }
+      updateLiveStats();
+    });
+
+    document.querySelectorAll(".practice-type").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".practice-type").forEach(item => item.classList.remove("active"));
+        button.classList.add("active");
+        practiceType = button.dataset.practice;
+        resetTest();
+      });
+    });
+
+    const wordGroups = [
+      { id: "home", label: "Home row · A S D F J K L", letters: "asdfjkl" },
+      { id: "ei", label: "Home row + E / I", letters: "ei" },
+      { id: "ru", label: "Add R / U", letters: "ru" },
+      { id: "ty", label: "Add T / Y", letters: "ty" },
+      { id: "wo", label: "Add W / O", letters: "wo" },
+      { id: "qp", label: "Add Q / P", letters: "qp" },
+      { id: "gh", label: "Add G / H", letters: "gh" },
+      { id: "vm", label: "Add V / M", letters: "vm" },
+      { id: "bn", label: "Add B / N", letters: "bn" },
+      { id: "c", label: "Add C", letters: "c" },
+      { id: "xz", label: "Add X / Z", letters: "xz" }
+    ];
+    for (const group of wordGroups) {
+      const option = document.createElement("option");
+      option.value = group.id;
+      option.textContent = group.label;
+      focusGroup.appendChild(option);
+    }
+
+    focusGroup.addEventListener("change", () => {
+      selectedGroup = focusGroup.value;
+      resetTest();
+    });
+
+    document.querySelectorAll(".mode").forEach(button => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".mode").forEach(item => item.classList.remove("active"));
+        button.classList.add("active");
+        manualDuration = Number(button.dataset.time);
+        resetTest();
+      });
+    });
+
+    document.getElementById("restartButton").addEventListener("click", resetTest);
+    document.getElementById("tryAgain").addEventListener("click", resetTest);
+    document.getElementById("themeButton").addEventListener("click", () => {
+      document.body.classList.toggle("dark");
+      localStorage.setItem("keyflowTheme", document.body.classList.contains("dark") ? "dark" : "light");
+      syncSettingsControls();
+    });
+
+    function closeSettings() {
+      settingsPanel.hidden = true;
+      settingsButton.setAttribute("aria-expanded", "false");
+      settingsButton.setAttribute("aria-label", "Open practice settings");
+    }
+
+    settingsButton.addEventListener("click", () => {
+      const opening = settingsPanel.hidden;
+      settingsPanel.hidden = !opening;
+      settingsButton.setAttribute("aria-expanded", String(opening));
+      settingsButton.setAttribute("aria-label", opening ? "Close practice settings" : "Open practice settings");
+      if (opening) {
+        syncSettingsControls();
+        settingsClose.focus();
+      }
+    });
+
+    settingsClose.addEventListener("click", () => {
+      closeSettings();
+      settingsButton.focus();
+    });
+
+    document.addEventListener("pointerdown", event => {
+      if (!settingsPanel.hidden && !headerActions.contains(event.target)) closeSettings();
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.key === "Enter" && finished) {
+        event.preventDefault();
+        document.getElementById("tryAgain").click();
+        return;
+      }
+      if (event.key === "Escape" && !settingsPanel.hidden) {
+        closeSettings();
+        settingsButton.focus();
+      }
+    });
+
+    blurSetting.addEventListener("input", () => {
+      practiceSettings.blur = Number(blurSetting.value);
+      applyPracticeSettings();
+      blurValue.textContent = practiceSettings.blur + " px";
+      savePracticeSettings();
+    });
+
+    colorSettings.forEach(setting => {
+      const input = document.getElementById(setting.id);
+      const updateColor = event => {
+        practiceSettings[setting.key] = event.target.value;
+        applyPracticeSettings();
+        savePracticeSettings();
+      };
+      input.addEventListener("input", updateColor);
+      input.addEventListener("change", updateColor);
+    });
+
+    document.getElementById("resetSettings").addEventListener("click", () => {
+      practiceSettings = {
+        blur: 0,
+        typedColor: null,
+        untypedColor: null,
+        wrongColor: null,
+        cursorColor: null
+      };
+      applyPracticeSettings();
+      syncSettingsControls();
+      savePracticeSettings();
+    });
+
+    if (localStorage.getItem("keyflowTheme") === "dark") document.body.classList.add("dark");
+    applyPracticeSettings();
+    syncSettingsControls();
+    renderHistory();
+    resetTest();
+  </script>
+</body>
+</html>
