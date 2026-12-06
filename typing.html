@@ -1953,7 +1953,7 @@
         const allowedLetters = activeGroups.reduce((letters, group) => letters + group.letters, "");
         const focusLetters = wordGroups[selectedIndex]?.letters || allowedLetters;
         if (selectedGroup === "ei") {
-          const eligibleTemplates = eiSentenceTemplates.filter(template =>
+          const eligibleTemplates = eiSentenceTemplates.map(template => template.trim()).filter(template =>
             [...template.toLowerCase()].every(letter =>
               letter === " " || letter === "." || allowedLetters.includes(letter)
             )
