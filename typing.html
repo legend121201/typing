@@ -1023,7 +1023,8 @@
 
         <div class="typing-area" id="typingArea" tabindex="0" aria-label="Typing test">
           <input id="typingInput" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type the displayed text">
-          <div class="word-hint" id="wordHint" hidden>Type all three words, then press <kbd>Enter</kbd> to check them.<br>try to get 35 accuracy<br><span class="word-progress" id="wordProgress">0/3</span></div>
+          <div class="word-hint" id="wordHint" hidden>Type all three words, then press <kbd>Enter</kbd> to continue.<br>try to get 35 accuracy<br><span class="word-progress" id="wordProgress">0/3</span></div>
+          <div class="word-hint" id="sentenceHint" hidden>Type the sentence, then press Enter to continue.</div>
           <div class="word-hint" id="skillHint" hidden>Type three sentences, then press Enter to continue.</div>
           <div class="word-feedback" id="wordFeedback" aria-live="polite"></div>
           <h3 class="skill-story-title" id="skillStoryTitle" hidden></h3>
@@ -1587,6 +1588,7 @@
     const feedbackMessage = document.getElementById("feedbackMessage");
     const focusGroup = document.getElementById("focusGroup");
     const wordHint = document.getElementById("wordHint");
+    const sentenceHint = document.getElementById("sentenceHint");
     const skillHint = document.getElementById("skillHint");
     const skillStoryTitle = document.getElementById("skillStoryTitle");
     const wordFeedback = document.getElementById("wordFeedback");
@@ -1664,6 +1666,12 @@
     let pausedMilliseconds = 0;
     let isPaused = false;
     let acceptedTyped = "";
+    let currentCorrect = 0;
+    let firstIncorrectIndex = -1;
+    let wordRanges = [];
+    let wordByCharacter = [];
+    let renderedTyped = "";
+    let cursorVisibilityFrame = 0;
     let correctedMistakes = 0;
     let completedCorrect = 0;
     let completedTypedLength = 0;
@@ -1679,6 +1687,18 @@
         textElement.appendChild(span);
         return span;
       });
+      wordRanges = [...passage.matchAll(/[a-z]+/gi)].map(match => ({
+        text: match[0],
+        start: match.index,
+        end: match.index + match[0].length
+      }));
+      wordByCharacter = new Array(chars.length);
+      wordRanges.forEach(word => {
+        for (let index = word.start; index < word.end; index++) {
+          wordByCharacter[index] = word;
+        }
+      });
+      renderedTyped = "";
       updateTypedText(typed);
     }
 
@@ -1700,36 +1720,101 @@
     }
 
     function updateTypedText(typed) {
-      chars.forEach((span, index) => {
-        span.className = "char";
-        if (index < typed.length) {
-          span.classList.add(typed[index] === passage[index] ? "correct" : "wrong");
-        } else if (index === typed.length) {
-          span.classList.add("current");
-        }
-      });
+      const previousTyped = renderedTyped;
+      let changedStart = 0;
+      while (changedStart < previousTyped.length && changedStart < typed.length &&
+             previousTyped[changedStart] === typed[changedStart]) {
+        changedStart++;
+      }
 
-      let completedWords = 0;
-      for (const match of passage.matchAll(/[a-z]+/gi)) {
-        const word = match[0];
-        const wordStart = match.index;
-        const wordEnd = wordStart + word.length;
-        if (typed.length < wordEnd) continue;
-        completedWords++;
-        const wordClass = typed.slice(wordStart, wordEnd) === word
-          ? "word-complete-correct"
-          : "word-complete-incorrect";
-        for (let index = wordStart; index < wordEnd; index++) {
-          chars[index].classList.add(wordClass);
+      let previousEnd = previousTyped.length;
+      let typedEnd = typed.length;
+      while (previousEnd > changedStart && typedEnd > changedStart &&
+             previousTyped[previousEnd - 1] === typed[typedEnd - 1]) {
+        previousEnd--;
+        typedEnd--;
+      }
+
+      const touchedWords = new Set();
+      const changedEnd = Math.max(previousEnd, typedEnd);
+      for (let index = changedStart; index < changedEnd; index++) {
+        const word = wordByCharacter[index];
+        if (word) touchedWords.add(word);
+        updateCharacterState(index, typed);
+      }
+
+      const previousLength = previousTyped.length;
+      const minimumLength = Math.min(previousLength, typed.length);
+      const maximumLength = Math.max(previousLength, typed.length);
+      if (minimumLength !== maximumLength) {
+        let low = 0;
+        let high = wordRanges.length;
+        while (low < high) {
+          const middle = Math.floor((low + high) / 2);
+          if (wordRanges[middle].end <= minimumLength) low = middle + 1;
+          else high = middle;
+        }
+        for (let index = low; index < wordRanges.length &&
+             wordRanges[index].end <= maximumLength; index++) {
+          const word = wordRanges[index];
+          if ((previousLength >= word.end) !== (typed.length >= word.end)) {
+            touchedWords.add(word);
+          }
         }
       }
-      if (practiceType === "words") wordProgress.textContent = completedWords + "/3";
 
-      const cursor = chars[typed.length];
-      if (!cursor) return;
-      const bounds = cursor.getBoundingClientRect();
-      const cursorCenter = (bounds.top + bounds.bottom) / 2;
-      if (started) keepCursorVisible(cursorCenter);
+      for (const word of touchedWords) {
+        for (let index = word.start; index < word.end; index++) {
+          updateCharacterState(index, typed);
+        }
+      }
+      updateCharacterState(previousLength, typed);
+      updateCharacterState(typed.length, typed);
+      renderedTyped = typed;
+
+      if (practiceType === "words") {
+        let low = 0;
+        let high = wordRanges.length;
+        while (low < high) {
+          const middle = Math.floor((low + high) / 2);
+          if (wordRanges[middle].end <= typed.length) low = middle + 1;
+          else high = middle;
+        }
+        wordProgress.textContent = low + "/3";
+      }
+
+      if (started && previousTyped !== typed) {
+        scheduleCursorVisibility();
+      }
+    }
+
+    function updateCharacterState(index, typed) {
+      if (index < 0 || index >= chars.length) return;
+      let className = "char";
+      const currentIndex = firstIncorrectIndex === -1 ? typed.length : firstIncorrectIndex;
+      if (index < typed.length) {
+        className += typed[index] === passage[index] ? " correct" : " wrong";
+        const word = wordByCharacter[index];
+        if (word && typed.length >= word.end) {
+          className += typed.slice(word.start, word.end) === word.text
+            ? " word-complete-correct"
+            : " word-complete-incorrect";
+        }
+      }
+      if (index === currentIndex) className += " current";
+      chars[index].className = className;
+    }
+
+    function scheduleCursorVisibility() {
+      if (cursorVisibilityFrame) return;
+      cursorVisibilityFrame = requestAnimationFrame(() => {
+        cursorVisibilityFrame = 0;
+        const cursorIndex = firstIncorrectIndex === -1 ? renderedTyped.length : firstIncorrectIndex;
+        const cursor = chars[cursorIndex];
+        if (!cursor || !started) return;
+        const bounds = cursor.getBoundingClientRect();
+        keepCursorVisible((bounds.top + bounds.bottom) / 2);
+      });
     }
 
     function applyPracticeSettings() {
@@ -2016,6 +2101,7 @@
         passage = wordTargets[wordIndex];
         typingArea.classList.add("word-drill");
         wordHint.hidden = false;
+        sentenceHint.hidden = true;
         skillHint.hidden = true;
         skillStoryTitle.hidden = true;
         wordFeedback.textContent = "";
@@ -2032,6 +2118,7 @@
           passage = skillSentenceGroups[skillGroupIndex];
           skillStoryTitle.textContent = story.title;
           skillStoryTitle.hidden = false;
+          sentenceHint.hidden = true;
           skillHint.hidden = false;
           updateSkillHint();
         } else {
@@ -2042,6 +2129,7 @@
           skillStoryComplete = false;
           passage = getSentenceForDrill();
           skillStoryTitle.hidden = true;
+          sentenceHint.hidden = false;
           skillHint.hidden = true;
         }
         typingArea.classList.remove("word-drill");
@@ -2066,6 +2154,8 @@
       isPaused = false;
       typingInput.value = "";
       acceptedTyped = "";
+      currentCorrect = 0;
+      firstIncorrectIndex = -1;
       correctedMistakes = 0;
       completedCorrect = 0;
       completedTypedLength = 0;
@@ -2105,18 +2195,50 @@
       }
     }
 
-    function getStats() {
-      const isWordDrill = practiceType === "words";
-      const typed = typingInput.value;
-      const target = isWordDrill ? wordTargets[wordIndex] : passage;
-      let correct = completedCorrect;
-      let typedLength = completedTypedLength;
-      if (target) {
-        typedLength += typed.length;
-        for (let index = 0; index < typed.length && index < target.length; index++) {
-          if (typed[index] === target[index]) correct++;
+    function updateCurrentCorrect(previousTyped, nextTyped, target, change = "auto") {
+      if (change === "append") {
+        for (let index = previousTyped.length; index < nextTyped.length; index++) {
+          if (nextTyped[index] === target[index]) currentCorrect++;
         }
+        return;
       }
+      if (change === "truncate") {
+        for (let index = nextTyped.length; index < previousTyped.length; index++) {
+          if (previousTyped[index] === target[index]) currentCorrect--;
+        }
+        return;
+      }
+      if (Number.isInteger(change)) {
+        if (previousTyped[change] === target[change]) currentCorrect--;
+        if (nextTyped[change] === target[change]) currentCorrect++;
+        return;
+      }
+      let changedStart = 0;
+      while (changedStart < previousTyped.length && changedStart < nextTyped.length &&
+             previousTyped[changedStart] === nextTyped[changedStart]) {
+        changedStart++;
+      }
+
+      let previousEnd = previousTyped.length;
+      let nextEnd = nextTyped.length;
+      while (previousEnd > changedStart && nextEnd > changedStart &&
+             previousTyped[previousEnd - 1] === nextTyped[nextEnd - 1]) {
+        previousEnd--;
+        nextEnd--;
+      }
+
+      for (let index = changedStart; index < previousEnd; index++) {
+        if (previousTyped[index] === target[index]) currentCorrect--;
+      }
+      for (let index = changedStart; index < nextEnd; index++) {
+        if (nextTyped[index] === target[index]) currentCorrect++;
+      }
+    }
+
+    function getStats() {
+      const typed = typingInput.value;
+      let correct = completedCorrect + currentCorrect;
+      let typedLength = completedTypedLength + typed.length;
       typedLength += correctedMistakes;
       const accuracy = typedLength ? Math.round((correct / typedLength) * 100) : 100;
       const elapsedMilliseconds = startedAt
@@ -2495,6 +2617,21 @@
     typingArea.addEventListener("click", () => typingInput.focus({ preventScroll: true }));
     typingArea.addEventListener("keydown", event => {
       const isTypingTarget = event.target === typingArea || event.target === typingInput;
+      if (event.target === typingArea && event.key === " " &&
+          !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        typingInput.focus({ preventScroll: true });
+        if (!finished && typingInput.value.length < passage.length) {
+          const end = typingInput.value.length;
+          typingInput.setRangeText(" ", end, end, "end");
+          typingInput.dispatchEvent(new InputEvent("input", {
+            bubbles: true,
+            inputType: "insertText",
+            data: " "
+          }));
+        }
+        return;
+      }
       if (event.target === typingInput && !event.metaKey && !event.ctrlKey && !event.altKey &&
           (event.key.length === 1 || event.key === "Enter" || event.key === "Backspace")) {
         registerTypingActivity();
@@ -2506,7 +2643,9 @@
             const lastIndex = typingInput.value.length - 1;
             if (typingInput.value[lastIndex] !== passage[lastIndex]) correctedMistakes++;
             typingInput.value = typingInput.value.slice(0, -1);
+            updateCurrentCorrect(acceptedTyped, typingInput.value, passage, "truncate");
             acceptedTyped = typingInput.value;
+            if (firstIncorrectIndex >= acceptedTyped.length) firstIncorrectIndex = -1;
             typingInput.setSelectionRange(acceptedTyped.length, acceptedTyped.length);
             updateTypedText(acceptedTyped);
             updateLiveStats();
@@ -2523,9 +2662,7 @@
             typingInput.setSelectionRange(typingInput.value.length, typingInput.value.length);
           }
 
-          const incorrectIndex = [...typingInput.value].findIndex(
-            (character, index) => character !== passage[index]
-          );
+          const incorrectIndex = firstIncorrectIndex;
           if (incorrectIndex !== -1) {
             if (event.key !== passage[incorrectIndex]) {
               event.preventDefault();
@@ -2535,7 +2672,9 @@
             event.preventDefault();
             typingInput.value = typingInput.value.slice(0, incorrectIndex) + event.key +
               typingInput.value.slice(incorrectIndex + 1);
+            updateCurrentCorrect(acceptedTyped, typingInput.value, passage, incorrectIndex);
             acceptedTyped = typingInput.value;
+            firstIncorrectIndex = -1;
             correctedMistakes++;
             typingInput.setSelectionRange(acceptedTyped.length, acceptedTyped.length);
             typingInput.dispatchEvent(new Event("input", { bubbles: true }));
@@ -2579,6 +2718,8 @@
         recordCompletedAttempt(typed, passage);
         typingInput.value = "";
         acceptedTyped = "";
+        currentCorrect = 0;
+        firstIncorrectIndex = -1;
         skillGroupIndex++;
         if (skillGroupIndex >= skillSentenceGroups.length) {
           skillStoryComplete = true;
@@ -2591,7 +2732,7 @@
         updateLiveStats();
         return;
       }
-      if (practiceType !== "words") return;
+      if (practiceType !== "words" && practiceType !== "sentences") return;
       event.preventDefault();
       const typed = typingInput.value;
       const hasIncorrectLetter = [...typed].some(
@@ -2601,6 +2742,31 @@
         wordFeedback.textContent = "Correct the highlighted letter before pressing Enter.";
         return;
       }
+      if (practiceType === "sentences") {
+        if (typed.length !== passage.length) {
+          const missingCharacters = passage.length - typed.length;
+          const characterLabel = missingCharacters === 1 ? "character" : "characters";
+          wordFeedback.textContent = "Still missing " + missingCharacters + " " +
+            characterLabel + ". Finish the sentence, then press Enter.";
+          return;
+        }
+
+        startTest();
+        sentenceTargets.push(passage);
+        sentenceAttempts.push(typed);
+        recordCompletedAttempt(typed, passage);
+        passage = getSentenceForDrill();
+        typingInput.value = "";
+        acceptedTyped = "";
+        currentCorrect = 0;
+        firstIncorrectIndex = -1;
+        sentenceHint.textContent = "Type the sentence, then press Enter to continue.";
+        wordFeedback.textContent = "Correct!";
+        renderText();
+        updateLiveStats();
+        return;
+      }
+
       const typedWords = typed.trim().split(/\s+/).filter(Boolean);
       if (typedWords.length < 3) {
         wordFeedback.textContent = "Type all three words before pressing Enter.";
@@ -2625,41 +2791,61 @@
       passage = wordTargets[wordIndex];
       typingInput.value = "";
       acceptedTyped = "";
+      currentCorrect = 0;
+      firstIncorrectIndex = -1;
       renderText();
       updateLiveStats();
     });
 
-    typingInput.addEventListener("input", () => {
+    typingInput.addEventListener("input", event => {
       if (finished) return;
       const typed = typingInput.value;
-      if (typed.length < acceptedTyped.length || !typed.startsWith(acceptedTyped)) {
+      const isAppendInput = event.inputType === "insertText" && event.data !== null &&
+        typed.length === acceptedTyped.length + event.data.length &&
+        typingInput.selectionStart === typed.length &&
+        typingInput.selectionEnd === typed.length &&
+        typed.slice(acceptedTyped.length) === event.data;
+      if (typed.length < acceptedTyped.length ||
+          (!isAppendInput && !typed.startsWith(acceptedTyped))) {
         typingInput.value = acceptedTyped;
         typingInput.setSelectionRange(acceptedTyped.length, acceptedTyped.length);
         return;
       }
 
-      const previousIncorrectIndex = [...acceptedTyped].findIndex(
-        (character, index) => character !== passage[index]
-      );
-      if (previousIncorrectIndex !== -1 && typed.length > acceptedTyped.length) {
+      if (firstIncorrectIndex !== -1 && typed.length > acceptedTyped.length) {
         typingInput.value = acceptedTyped;
         typingInput.setSelectionRange(acceptedTyped.length, acceptedTyped.length);
         return;
       }
 
-      const addedText = typed.slice(acceptedTyped.length);
-      const invalidIndex = [...addedText].findIndex((character, index) =>
-        passage[acceptedTyped.length + index] === undefined ||
-        character !== passage[acceptedTyped.length + index]
-      );
+      const addedText = isAppendInput ? event.data : typed.slice(acceptedTyped.length);
+      let invalidIndex = -1;
+      for (let index = 0; index < addedText.length; index++) {
+        const absoluteIndex = acceptedTyped.length + index;
+        if (absoluteIndex >= passage.length || addedText[index] !== passage[absoluteIndex]) {
+          invalidIndex = index;
+          break;
+        }
+      }
       if (invalidIndex !== -1) {
-        const isBeyondPassage = acceptedTyped.length + invalidIndex >= passage.length;
+        const invalidAbsoluteIndex = acceptedTyped.length + invalidIndex;
+        const isBeyondPassage = invalidAbsoluteIndex >= passage.length;
         typingInput.value = acceptedTyped + addedText.slice(
           0,
           isBeyondPassage ? invalidIndex : invalidIndex + 1
         );
+        if (!isBeyondPassage) firstIncorrectIndex = invalidAbsoluteIndex;
+      }
+      if (typingInput.value.length > passage.length) {
+        typingInput.value = typingInput.value.slice(0, passage.length);
       }
       const acceptedInput = typingInput.value;
+      updateCurrentCorrect(
+        acceptedTyped,
+        acceptedInput,
+        passage,
+        isAppendInput ? "append" : "auto"
+      );
       acceptedTyped = acceptedInput;
       startTest();
       registerTypingActivity();
@@ -2678,25 +2864,13 @@
         return;
       }
 
-      let remaining = acceptedInput;
-      let completedSentence = false;
-      while (remaining.length >= passage.length &&
-             remaining.slice(0, passage.length) === passage) {
-        const completedAttempt = remaining.slice(0, passage.length);
-        sentenceTargets.push(passage);
-        sentenceAttempts.push(completedAttempt);
-        recordCompletedAttempt(completedAttempt, passage);
-        remaining = remaining.slice(passage.length);
-        passage = getSentenceForDrill();
-        completedSentence = true;
-      }
-
-      if (completedSentence) {
-        typingInput.value = remaining;
-        acceptedTyped = remaining;
-        renderText(remaining);
-      } else {
-        updateTypedText(acceptedInput);
+      updateTypedText(acceptedInput);
+      if (practiceType === "sentences") {
+        const sentenceComplete = acceptedInput === passage;
+        sentenceHint.textContent = sentenceComplete
+          ? "Sentence complete."
+          : "Type the sentence, then press Enter to continue.";
+        if (sentenceComplete) wordFeedback.textContent = "Press Enter to continue.";
       }
       updateLiveStats();
     });
