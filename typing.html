@@ -1515,6 +1515,63 @@
       "jeff sells a leaf",
       "i see a faded flag",
     ];
+    const stageSentenceTemplates = {
+      ei: eiSentenceTemplates,
+      ru: [
+        "a user is sure.",
+        "a rude user is rare.",
+        "jill used a ruler.",
+        "elsie is a rare user."
+      ],
+      ty: [
+        "jill tasted a dry salad.",
+        "a tidy day is easy.",
+        "jill is a tidy lady.",
+        "a tired lad is ready."
+      ],
+      wo: [
+        "we will follow a wide road.",
+        "jill wrote a story.",
+        "we row slowly.",
+        "a wild owl will follow."
+      ],
+      qp: [
+        "quiet people read.",
+        "a proper query is ready.",
+        "a quiet pair will wait.",
+        "piper will equip a quiet area."
+      ],
+      gh: [
+        "the girl is happy.",
+        "he has a huge idea.",
+        "jill had a good idea.",
+        "the quiet guide is helpful."
+      ],
+      vm: [
+        "mira made a vivid film.",
+        "we move a small silver vase.",
+        "the warm meal was very good.",
+        "mira reviews a film."
+      ],
+      bn: [
+        "ben brings a blue blanket.",
+        "nina baked a banana bread.",
+        "we begin a new lesson.",
+        "brave men build a new home."
+      ],
+      c: [
+        "we can practice coding.",
+        "the clever cat can climb.",
+        "cora can carry a blue cup.",
+        "a calm crew can carry the river."
+      ],
+      xz: [
+        "zara explores a cozy city.",
+        "we explore a cozy place.",
+        "jazz is exciting.",
+        "the foxes zigzag."
+      ]
+    };
     const stageDrillWords = {
       ei: eiDrillWords,
       ru: [
@@ -1676,7 +1733,7 @@
     let wordAttempts = [];
     let wordIndex = 0;
     let usedDrillWords = new Set();
-    let usedEiSentences = new Set();
+    let usedSentenceTemplates = new Set();
     let sentenceTargets = [];
     let sentenceAttempts = [];
     let duration = 120;
@@ -1947,47 +2004,34 @@
           ? wordGroups.slice(0, selectedIndex + 1)
           : wordGroups;
         const allowedLetters = activeGroups.reduce((letters, group) => letters + group.letters, "");
-        const focusLetters = wordGroups[selectedIndex]?.letters || allowedLetters;
-        if (selectedGroup === "ei") {
-          const eligibleTemplates = eiSentenceTemplates.map(template => template.trim()).filter(template =>
-            [...template.toLowerCase()].every(letter =>
-              letter === " " || letter === "." || allowedLetters.includes(letter)
-            )
-          );
-          let availableTemplates = eligibleTemplates.filter(template => !usedEiSentences.has(template));
-          if (!availableTemplates.length) {
-            usedEiSentences.clear();
-            availableTemplates = eligibleTemplates;
-          }
-          if (availableTemplates.length) {
-            const template = availableTemplates[Math.floor(Math.random() * availableTemplates.length)];
-            usedEiSentences.add(template);
-            return template;
-          }
-        }
-        const drillPool = [
-          ...(stageDrillWords[selectedGroup] || stageDrillWords.all || []),
-          ...wordBank
-        ];
-        const words = drillPool.filter(word =>
-          [...word].every(letter => allowedLetters.includes(letter)) &&
-          [...word].some(letter => focusLetters.includes(letter))
+        const focusLetters = selectedGroup === "ei"
+          ? "ei"
+          : wordGroups[selectedIndex]?.letters || allowedLetters;
+        const sentenceTemplates = stageSentenceTemplates[selectedGroup] || [];
+        const eligibleTemplates = sentenceTemplates.map(template => template.trim()).filter(template =>
+          [...template.toLowerCase()].every(character =>
+            character === " " || character === "." || allowedLetters.includes(character)
+          ) &&
+          [...focusLetters].every(letter => template.toLowerCase().includes(letter))
         );
-
-        if (!words.length) throw new Error("No sentence words are available for the selected keyboard group.");
-
-        const sentenceLength = 9 + Math.floor(Math.random() * 5);
-        const uniqueWords = [...new Set(words)];
-        for (let index = uniqueWords.length - 1; index > 0; index--) {
-          const swapIndex = Math.floor(Math.random() * (index + 1));
-          [uniqueWords[index], uniqueWords[swapIndex]] =
-            [uniqueWords[swapIndex], uniqueWords[index]];
+        if (!eligibleTemplates.length) {
+          throw new Error("No sentence templates are available for the selected keyboard group.");
         }
-        return uniqueWords.slice(0, Math.min(sentenceLength, uniqueWords.length)).join(" ") + ".";
+
+        let availableTemplates = eligibleTemplates.filter(
+          template => !usedSentenceTemplates.has(template)
+        );
+        if (!availableTemplates.length) {
+          usedSentenceTemplates.clear();
+          availableTemplates = eligibleTemplates;
+        }
+        const template = availableTemplates[Math.floor(Math.random() * availableTemplates.length)];
+        usedSentenceTemplates.add(template);
+        return template.replace(/\.$/, "");
       }
 
       const sentences = passages.flatMap(text => text.match(/[^.!?]+[.!?]+/g) || []);
-      return sentences[Math.floor(Math.random() * sentences.length)].trim();
+      return sentences[Math.floor(Math.random() * sentences.length)].trim().replace(/\.$/, "");
     }
 
     function getSkillStoryForDrill() {
@@ -2140,7 +2184,7 @@
       clearTimeout(idlePauseTimer);
       clearUnlockMessage();
       usedDrillWords.clear();
-      usedEiSentences.clear();
+      usedSentenceTemplates.clear();
       started = false;
       finished = false;
       timer = null;
