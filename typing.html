@@ -364,6 +364,31 @@
       cursor: not-allowed;
     }
 
+    .key-group-control {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .key-group-control[hidden] { display: none; }
+
+    .unlock-message {
+      max-width: 320px;
+      padding: 10px 12px;
+      border: 1px solid var(--accent-soft);
+      border-radius: 10px;
+      color: var(--ink);
+      background: var(--panel);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
+      opacity: 1;
+      transition: opacity 800ms ease;
+    }
+
+    .unlock-message.is-fading { opacity: 0; }
+
     .restart-button {
       border: 0;
       background: transparent;
@@ -576,10 +601,10 @@
     .history-letters {
       display: none;
       position: absolute;
-      top: calc(100% - 2px);
-      left: 0;
-      z-index: 3;
-      width: min(280px, 100%);
+      top: 50%;
+      right: calc(100% + 10px);
+      z-index: 5;
+      width: min(280px, 38vw);
       padding: 9px 11px;
       border: 1px solid var(--line);
       border-radius: 9px;
@@ -589,6 +614,7 @@
       font-size: 12px;
       line-height: 1.5;
       white-space: normal;
+      transform: translateY(-50%);
     }
 
     .history-row:hover,
@@ -869,7 +895,7 @@
     body.dark .modes, body.dark .stat,
     body.dark .icon-button { background: #262c28; }
     body.dark .practice-type.active {
-      color: #ff9a7f;
+      color: wheat;
       border-color: #59382f;
       background: #382923;
     }
@@ -904,11 +930,20 @@
         gap: 6px;
         font-size: 12px;
       }
+      .key-group-control { width: 100%; align-items: stretch; }
+      .unlock-message { max-width: none; }
       .letter-control select {
         flex: 1;
         min-width: 0;
         max-width: 190px;
         padding: 8px 22px 8px 9px;
+      }
+      .history-letters {
+        top: calc(100% - 2px);
+        right: auto;
+        left: 0;
+        width: min(280px, 100%);
+        transform: none;
       }
       .restart-button span { display: none; }
       .text { font-size: 22px; line-height: 1.75; }
@@ -1013,12 +1048,13 @@
             <button class="practice-type active" data-practice="sentences">Sentences</button>
             <button class="practice-type" data-practice="skill">Skill Test</button>
           </div>
-          <label class="letter-control" for="focusGroup">
-            Key group
-            <select id="focusGroup" aria-label="Choose a keyboard group for word or sentence practice">
-              <option value="all">All letters</option>
-            </select>
-          </label>
+          <div class="key-group-control">
+            <label class="letter-control" for="focusGroup">
+              Key group
+              <select id="focusGroup" aria-label="Choose a keyboard group for word or sentence practice"></select>
+            </label>
+          </div>
+          <div class="unlock-message" id="unlockMessage" role="status" aria-live="polite" hidden></div>
         </div>
 
         <div class="typing-area" id="typingArea" tabindex="0" aria-label="Typing test">
@@ -1064,7 +1100,7 @@
 
         <section class="side-card">
           <div class="history-heading">
-            <h2>Recent sessions</h2>
+            <h2 id="historyTitle">Recent sessions</h2>
             <button class="clear-history" id="clearHistoryButton" type="button" hidden>Clear all</button>
           </div>
           <div class="history-list" id="history">
@@ -1480,20 +1516,6 @@
       "i see a faded flag",
     ];
     const stageDrillWords = {
-      home: [
-        "sad", "dad", "all", "sad", "dads", "fall", "alska", "alaska",
-        "lads", "fall", "salsa", "salad", "add", "salsa", "ada",
-        "aska", "dad", "sal", "all", "flasks", "fall", "dadaa", "lalalaa",
-         "lads","add","lada","ads","alaska","alfalfa","salad",
-         "dad", "all", "sad", "dads", "fall", "alska", "alaska",
-        "lads", "fall", "salsa", "salad", "add", "salsa", "ada",
-        "aska", "dad", "sal", "all", "flasks", "fall", "dadaa", "lalalaa",
-         "lads","add","lada","ads","alaska","alfalfa","salad",
-         "dad", "all", "sad", "dads", "fall", "alska", "alaska",
-        "lads", "fall", "salsa", "salad", "add", "salsa", "ada",
-        "aska", "dad", "sal", "all", "flasks", "fall", "dadaa", "lalalaa",
-         "lads","add","lada","ads","alaska","alfalfa","salad"
-      ],
       ei: eiDrillWords,
       ru: [
         "rule", "rude", "read", "ride", "rule", "fire", "fair",
@@ -1577,6 +1599,7 @@
     const progressBar = document.getElementById("progressBar");
     const doneOverlay = document.getElementById("doneOverlay");
     const historyElement = document.getElementById("history");
+    const historyTitle = document.getElementById("historyTitle");
     const progressChart = document.getElementById("progressChart");
     const progressEmpty = document.getElementById("progressEmpty");
     const progressLatestWpm = document.getElementById("progressLatestWpm");
@@ -1587,6 +1610,8 @@
     const finalDetails = document.getElementById("finalDetails");
     const feedbackMessage = document.getElementById("feedbackMessage");
     const focusGroup = document.getElementById("focusGroup");
+    const keyGroupControl = focusGroup.closest(".key-group-control");
+    const unlockMessage = document.getElementById("unlockMessage");
     const wordHint = document.getElementById("wordHint");
     const sentenceHint = document.getElementById("sentenceHint");
     const skillHint = document.getElementById("skillHint");
@@ -1646,7 +1671,7 @@
     let skillStoryComplete = false;
     let chars = [];
     let practiceType = "sentences";
-    let selectedGroup = "all";
+    let selectedGroup = "ei";
     let wordTargets = [];
     let wordAttempts = [];
     let wordIndex = 0;
@@ -1848,14 +1873,6 @@
       localStorage.setItem("keyflowSettings", JSON.stringify(practiceSettings));
     }
 
-    function getHomeRowKWords(words) {
-      return words.filter(word => word.includes("k"));
-    }
-
-    function createHomeRowLetterCounts() {
-      return { wordCount: 0, a: 0, s: 0, d: 0, f: 0, j: 0, k: 0, l: 0 };
-    }
-
     function createLetterCounts(letters) {
       return Object.fromEntries([...new Set(letters)].map(letter => [letter, 0]));
     }
@@ -1876,27 +1893,6 @@
       const bestScore = Math.min(...scoredWords.map(item => item.score));
       const bestWords = scoredWords.filter(item => Math.abs(item.score - bestScore) < 1e-9);
       const word = bestWords[Math.floor(Math.random() * bestWords.length)].word;
-      for (const letter of word) counts[letter]++;
-      return word;
-    }
-
-    function pickBalancedHomeRowWord(words, counts) {
-      const balancedLetters = "sdfjkl";
-      const scoredWords = words.map(word => {
-        const nextCounts = { ...counts, wordCount: counts.wordCount + 1 };
-        for (const letter of word) nextCounts[letter]++;
-        const target = [...balancedLetters].reduce((sum, letter) => sum + nextCounts[letter], 0) /
-          balancedLetters.length;
-        const score = [...balancedLetters].reduce(
-          (sum, letter) => sum + Math.pow(nextCounts[letter] - target, 2),
-          3 * Math.pow(nextCounts.a - nextCounts.wordCount, 2)
-        );
-        return { word, score };
-      });
-      const bestScore = Math.min(...scoredWords.map(item => item.score));
-      const bestWords = scoredWords.filter(item => Math.abs(item.score - bestScore) < 1e-9);
-      const word = bestWords[Math.floor(Math.random() * bestWords.length)].word;
-      counts.wordCount++;
       for (const letter of word) counts[letter]++;
       return word;
     }
@@ -2142,6 +2138,7 @@
     function resetTest() {
       clearInterval(timer);
       clearTimeout(idlePauseTimer);
+      clearUnlockMessage();
       usedDrillWords.clear();
       usedEiSentences.clear();
       started = false;
@@ -2165,7 +2162,7 @@
       doneOverlay.classList.remove("visible");
       feedbackMessage.textContent = "";
       focusGroup.disabled = practiceType === "skill";
-      focusGroup.closest(".letter-control").hidden = practiceType === "skill";
+      keyGroupControl.hidden = practiceType === "skill";
       document.body.classList.toggle("skill-test-active", practiceType === "skill");
       startPassage();
       duration = practiceType === "skill" ? getSkillTestDuration(skillStoryText) : manualDuration;
@@ -2351,38 +2348,80 @@
 
     function renderHistory() {
       clearHistoryButton.hidden = sessions.length === 0;
-      if (!sessions.length) {
-        historyElement.innerHTML = '<div class="history-row"><span>No sessions yet</span></div>';
-        return;
-      }
       const escapeHtml = value => String(value)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
-      historyElement.innerHTML = sessions.slice(0, 20).map((session, index) => `
+      const selectedGroupLabel = selectedGroup === "all"
+        ? "All letters"
+        : wordGroups.find(group => group.id === selectedGroup)?.label || selectedGroup;
+      historyTitle.textContent = "Recent sessions · " + selectedGroupLabel;
+      const matchingSessions = sessions
+        .map((session, index) => ({ session, index }))
+        .filter(({ session }) =>
+          session.group === selectedGroup ||
+          (selectedGroup === "all" && session.practiceType === "skill")
+        );
+      if (!matchingSessions.length) {
+        historyElement.innerHTML = '<div class="history-row"><span>No sessions yet for ' +
+          escapeHtml(selectedGroupLabel) + '.</span></div>';
+        return;
+      }
+      historyElement.innerHTML = matchingSessions.slice(0, 20).map(({ session, index }, rowIndex) => `
         <div class="history-row" aria-describedby="session-letters-${index}">
           <span>${escapeHtml(session.date)}</span>
           <strong>${escapeHtml(session.wpm)} WPM · ${escapeHtml(session.accuracy)}%</strong>
-          <button class="delete-session" type="button" data-session-index="${index}" aria-label="Delete recent session ${index + 1}" title="Delete session">×</button>
-          <span class="history-letters" id="session-letters-${index}">${escapeHtml(getSessionLetters(session))}</span>
+          <button class="delete-session" type="button" data-session-index="${index}" aria-label="Delete recent session ${rowIndex + 1}" title="Delete session">×</button>
+          <span class="history-letters" id="session-letters-${index}">${escapeHtml(getSessionGroupLabel(session))}</span>
         </div>
       `).join("");
     }
 
-    function getSessionLetters(session) {
+    function getSessionGroupLabel(session) {
       if (session.practiceType === "skill" || session.group === null) {
-        return "Skill Test · All letters (A–Z)";
+        return "Skill Test · All letters";
       }
-      if (!session.group || session.group === "all") return "Letters practiced: A–Z";
+      if (!session.group || session.group === "all") return "All letters";
 
       const groupIndex = wordGroups.findIndex(group => group.id === session.group);
-      if (groupIndex < 0) return "Letters practiced: A–Z";
-      const letters = [...new Set(
-        wordGroups.slice(0, groupIndex + 1).flatMap(group => [...group.letters.toUpperCase()])
-      )];
-      return "Letters practiced: " + letters.join(", ");
+      if (groupIndex < 0) return "All letters";
+      return wordGroups.slice(0, groupIndex + 1).map((group, index) =>
+        index === 0 ? "Home row keys + E / I" : group.label.replace(/^Add /, "")
+      ).join(" + ");
+    }
+
+    function getWeekStart(date) {
+      const start = new Date(date);
+      start.setHours(0, 0, 0, 0);
+      start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+      return start;
+    }
+
+    function getWeeklyAverageWpm(groupId) {
+      const currentWeekStart = getWeekStart(new Date()).getTime();
+      const weeklySessions = sessions.filter(session => {
+        const wpm = Number(session.wpm);
+        const accuracy = Number(session.accuracy);
+        const timestamp = typeof session.timestamp === "string"
+          ? new Date(session.timestamp)
+          : null;
+        return session.group === groupId &&
+          session.practiceType !== "skill" &&
+          Number.isFinite(wpm) &&
+          Number.isFinite(accuracy) &&
+          wpm >= 0 &&
+          accuracy >= 0 &&
+          accuracy <= 100 &&
+          timestamp &&
+          !Number.isNaN(timestamp.getTime()) &&
+          getWeekStart(timestamp).getTime() === currentWeekStart;
+      });
+      if (!weeklySessions.length) return null;
+      const average = weeklySessions.reduce((total, session) => total + Number(session.wpm), 0) /
+        weeklySessions.length;
+      return Math.round(average);
     }
 
     function renderProgressChart() {
@@ -2427,12 +2466,6 @@
       progressLatestWpm.textContent = Math.round(latestSession.wpm) + " WPM";
       progressLatestAccuracy.textContent = Math.round(latestSession.accuracy) + "%";
 
-      const getWeekStart = date => {
-        const start = new Date(date);
-        start.setHours(0, 0, 0, 0);
-        start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-        return start;
-      };
       const periodGroups = new Map();
       chartSessions.forEach(session => {
         const periodDate = progressView === "monthly"
@@ -2877,6 +2910,11 @@
 
     document.querySelectorAll(".practice-type").forEach(button => {
       button.addEventListener("click", () => {
+        if (button.dataset.practice === "skill" && !isSkillTestUnlocked()) {
+          showSkillTestLockedMessage();
+          return;
+        }
+        clearUnlockMessage();
         document.querySelectorAll(".practice-type").forEach(item => item.classList.remove("active"));
         button.classList.add("active");
         practiceType = button.dataset.practice;
@@ -2885,8 +2923,7 @@
     });
 
     const wordGroups = [
-      { id: "home", label: "Home row · A S D F J K L", letters: "asdfjkl" },
-      { id: "ei", label: "Home row + E / I", letters: "ei" },
+      { id: "ei", label: "Home row + E / I", letters: "asdfjklei" },
       { id: "ru", label: "Add R / U", letters: "ru" },
       { id: "ty", label: "Add T / Y", letters: "ty" },
       { id: "wo", label: "Add W / O", letters: "wo" },
@@ -2904,9 +2941,82 @@
       focusGroup.appendChild(option);
     }
 
+    const allLettersOption = document.createElement("option");
+    allLettersOption.value = "all";
+    allLettersOption.textContent = "All letters";
+    focusGroup.appendChild(allLettersOption);
+    focusGroup.value = selectedGroup;
+
+    function getPrerequisiteGroup(groupId) {
+      if (groupId === "all") return wordGroups[wordGroups.length - 1];
+      const groupIndex = wordGroups.findIndex(group => group.id === groupId);
+      if (groupIndex <= 0) return null;
+      return wordGroups[groupIndex - 1];
+    }
+
+    function isGroupUnlocked(groupId) {
+      const prerequisite = getPrerequisiteGroup(groupId);
+      if (!prerequisite) return true;
+      const weeklyAverageWpm = getWeeklyAverageWpm(prerequisite.id);
+      return weeklyAverageWpm !== null && weeklyAverageWpm >= 40;
+    }
+
+    function isSkillTestUnlocked() {
+      const weeklyAverageWpm = getWeeklyAverageWpm("all");
+      return weeklyAverageWpm !== null && weeklyAverageWpm >= 40;
+    }
+
+    let unlockMessageTimer = null;
+    function clearUnlockMessage() {
+      clearTimeout(unlockMessageTimer);
+      unlockMessageTimer = null;
+      unlockMessage.hidden = true;
+      unlockMessage.classList.remove("is-fading");
+      unlockMessage.textContent = "";
+    }
+
+    function showUnlockMessage(message) {
+      clearTimeout(unlockMessageTimer);
+      unlockMessage.classList.remove("is-fading");
+      unlockMessage.textContent = message;
+      unlockMessage.hidden = false;
+      unlockMessageTimer = setTimeout(() => {
+        unlockMessage.classList.add("is-fading");
+        unlockMessageTimer = setTimeout(clearUnlockMessage, 800);
+      }, 3200);
+    }
+
+    function showSkillTestLockedMessage() {
+      showUnlockMessage(
+        "Skill Test unlocks after you reach an average of 40 WPM in All Letters practice this week."
+      );
+    }
+
+    function showLockedGroupMessage(groupId) {
+      const prerequisite = getPrerequisiteGroup(groupId);
+      const target = groupId === "all"
+        ? "all letters"
+        : [...groupId.toUpperCase()].join("/");
+      const message = "You have to achieve 40 WPM in " +
+        (prerequisite.id === "ei"
+          ? "E/I"
+          : [...prerequisite.letters.toUpperCase()].join("/")) +
+        " to practice " + target + ".";
+      showUnlockMessage(message);
+    }
+
     focusGroup.addEventListener("change", () => {
+      const requestedGroup = focusGroup.value;
+      if (!isGroupUnlocked(requestedGroup)) {
+        focusGroup.value = selectedGroup;
+        showLockedGroupMessage(requestedGroup);
+        return;
+      }
+      clearTimeout(unlockMessageTimer);
+      unlockMessageTimer = null;
       selectedGroup = focusGroup.value;
       resetTest();
+      renderHistory();
       renderProgressChart();
     });
 
