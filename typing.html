@@ -2384,7 +2384,7 @@
         timestamp: new Date().toISOString(),
         date: new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })
       });
-      sessions = sessions.slice(0, 365);
+      sessions = sessions.slice(0, 5 * 365);
       localStorage.setItem("keyflowSessions", JSON.stringify(sessions));
       renderHistory();
       renderProgressChart();
