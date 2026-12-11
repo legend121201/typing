@@ -671,6 +671,13 @@
       gap: 12px;
     }
 
+    .history-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
     .history-heading h2 { margin-bottom: 18px; }
 
     .clear-history {
@@ -876,6 +883,11 @@
     .delete-session:hover {
       color: var(--wrong);
       border-color: var(--wrong);
+    }
+
+    .restore-session:hover {
+      color: var(--success);
+      border-color: var(--success);
     }
 
     .done-overlay {
@@ -1159,7 +1171,11 @@
         <section class="side-card">
           <div class="history-heading">
             <h2 id="historyTitle">Recent sessions</h2>
-            <button class="clear-history" id="clearHistoryButton" type="button" hidden>Clear all</button>
+            <div class="history-actions">
+              <button class="clear-history" id="clearHistoryButton" type="button" hidden>Clear all</button>
+              <button class="clear-history" id="recycleBinButton" type="button">Recycle bin (0)</button>
+              <button class="clear-history" id="emptyRecycleBinButton" type="button" hidden>Empty bin</button>
+            </div>
           </div>
           <div class="history-list" id="history">
             <div class="history-row"><span>No sessions yet</span></div>
@@ -1720,6 +1736,8 @@
     const progressLatestWpm = document.getElementById("progressLatestWpm");
     const progressLatestAccuracy = document.getElementById("progressLatestAccuracy");
     const clearHistoryButton = document.getElementById("clearHistoryButton");
+    const recycleBinButton = document.getElementById("recycleBinButton");
+    const emptyRecycleBinButton = document.getElementById("emptyRecycleBinButton");
     const progressPeriodButtons = document.querySelectorAll("[data-progress-period]");
     const finalWpm = document.getElementById("finalWpm");
     const finalDetails = document.getElementById("finalDetails");
@@ -1771,9 +1789,9 @@
       };
     }
 
-    function readSavedSessions() {
+    function readSavedSessions(storageKey = "keyflowSessions") {
       try {
-        const saved = JSON.parse(localStorage.getItem("keyflowSessions") || "[]");
+        const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
         return Array.isArray(saved)
           ? saved.filter(session => session && typeof session === "object")
           : [];
@@ -1822,6 +1840,9 @@
     let completedCorrect = 0;
     let completedTypedLength = 0;
     let sessions = readSavedSessions();
+    let recycleBinSessions = readSavedSessions("keyflowRecycleBin");
+    let showingRecycleBin = false;
+    const maxSavedSessions = 5 * 365;
     let progressView = "weekly";
 
     function renderText(typed = "") {
@@ -2137,6 +2158,17 @@
       return (protectedText.match(/[^.!?]+[.!?]+/g) || [protectedText]).length;
     }
 
+    function getSessionsForProgress() {
+      const getTimestamp = session => {
+        const timestamp = typeof session.timestamp === "string"
+          ? Date.parse(session.timestamp)
+          : NaN;
+        return Number.isFinite(timestamp) ? timestamp : 0;
+      };
+      return [...sessions, ...recycleBinSessions]
+        .sort((left, right) => getTimestamp(right) - getTimestamp(left));
+    }
+
     function updateSkillHint(ready = false) {
       const firstSentence = skillGroupIndex * 3 + 1;
       const lastSentence = Math.min(firstSentence + 2, skillSentenceCount);
@@ -2152,7 +2184,7 @@
     }
 
     function getSkillTestDuration(story) {
-      const recentWpmValues = sessions
+      const recentWpmValues = getSessionsForProgress()
         .slice(0, 4)
         .map(session => Number(session.wpm))
         .filter(wpm => Number.isFinite(wpm) && wpm > 0);
@@ -2466,20 +2498,41 @@
         timestamp: new Date().toISOString(),
         date: new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })
       });
-      sessions = sessions.slice(0, 5 * 365);
+      sessions = sessions.slice(0, maxSavedSessions);
       localStorage.setItem("keyflowSessions", JSON.stringify(sessions));
       renderHistory();
       renderProgressChart();
     }
 
     function renderHistory() {
-      clearHistoryButton.hidden = sessions.length === 0;
+      clearHistoryButton.hidden = showingRecycleBin || sessions.length === 0;
+      recycleBinButton.textContent = showingRecycleBin
+        ? "Recent sessions"
+        : "Recycle bin (" + recycleBinSessions.length + ")";
+      recycleBinButton.setAttribute("aria-pressed", String(showingRecycleBin));
+      emptyRecycleBinButton.hidden = !showingRecycleBin || recycleBinSessions.length === 0;
       const escapeHtml = value => String(value)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
+      if (showingRecycleBin) {
+        historyTitle.textContent = "Recycle bin";
+        if (!recycleBinSessions.length) {
+          historyElement.innerHTML = '<div class="history-row"><span>Recycle bin is empty.</span></div>';
+          return;
+        }
+        historyElement.innerHTML = recycleBinSessions.map((session, index) => `
+          <div class="history-row" title="${escapeHtml(getSessionGroupLabel(session))}">
+            <span>${escapeHtml(session.date)}</span>
+            <strong>${escapeHtml(session.wpm)} WPM · ${escapeHtml(session.accuracy)}%</strong>
+            <button class="delete-session restore-session" type="button" data-session-action="restore" data-session-index="${index}" aria-label="Restore deleted session ${index + 1}" title="Restore session">↶</button>
+            <button class="delete-session" type="button" data-session-action="permanent-delete" data-session-index="${index}" aria-label="Permanently delete session ${index + 1}" title="Delete permanently">×</button>
+          </div>
+        `).join("");
+        return;
+      }
       const selectedGroupLabel = selectedGroup === "all"
         ? "All letters"
         : wordGroups.find(group => group.id === selectedGroup)?.label || selectedGroup;
@@ -2499,7 +2552,7 @@
         <div class="history-row" aria-describedby="session-letters-${index}">
           <span>${escapeHtml(session.date)}</span>
           <strong>${escapeHtml(session.wpm)} WPM · ${escapeHtml(session.accuracy)}%</strong>
-          <button class="delete-session" type="button" data-session-index="${index}" aria-label="Delete recent session ${rowIndex + 1}" title="Delete session">×</button>
+          <button class="delete-session" type="button" data-session-action="move-to-bin" data-session-index="${index}" aria-label="Move recent session ${rowIndex + 1} to recycle bin" title="Move to recycle bin">×</button>
           <span class="history-letters" id="session-letters-${index}">${escapeHtml(getSessionGroupLabel(session))}</span>
         </div>
       `).join("");
@@ -2527,7 +2580,7 @@
 
     function getWeeklyAverageWpm(groupId) {
       const currentWeekStart = getWeekStart(new Date()).getTime();
-      const weeklySessions = sessions.filter(session => {
+      const weeklySessions = getSessionsForProgress().filter(session => {
         const wpm = Number(session.wpm);
         const accuracy = Number(session.accuracy);
         const timestamp = typeof session.timestamp === "string"
@@ -2556,7 +2609,7 @@
         ? "All letters"
         : wordGroups.find(group => group.id === selectedGroup)?.label || selectedGroup;
       document.getElementById("progressGroupLabel").textContent = selectedGroupLabel;
-      const chartSessions = sessions.map((session, index) => {
+      const chartSessions = getSessionsForProgress().map((session, index) => {
         let timestamp = typeof session.timestamp === "string" ? new Date(session.timestamp) : null;
         if (!timestamp || Number.isNaN(timestamp.getTime())) {
           timestamp = new Date(now);
@@ -2741,22 +2794,75 @@
       const button = event.target.closest("button[data-session-index]");
       if (!button) return;
       const index = Number(button.dataset.sessionIndex);
-      if (!Number.isInteger(index) || index < 0 || index >= sessions.length) return;
-      const session = sessions[index];
-      if (!window.confirm(
-        "Delete the session from " + session.date + " (" + session.wpm + " WPM, " +
-        session.accuracy + "% accuracy)? This cannot be undone."
+      const activeSessions = showingRecycleBin ? recycleBinSessions : sessions;
+      if (!Number.isInteger(index) || index < 0 || index >= activeSessions.length) return;
+      const session = activeSessions[index];
+
+      if (showingRecycleBin) {
+        if (button.dataset.sessionAction === "restore") {
+          if (sessions.length >= maxSavedSessions) {
+            window.alert("Session history is full. Move a session to the recycle bin before restoring this one.");
+            return;
+          }
+          recycleBinSessions.splice(index, 1);
+          sessions.push(session);
+          const getTimestamp = item => {
+            const timestamp = Date.parse(item.timestamp || "");
+            return Number.isFinite(timestamp) ? timestamp : 0;
+          };
+          sessions.sort((left, right) => getTimestamp(right) - getTimestamp(left));
+          localStorage.setItem("keyflowSessions", JSON.stringify(sessions));
+          localStorage.setItem("keyflowRecycleBin", JSON.stringify(recycleBinSessions));
+          renderHistory();
+          renderProgressChart();
+          return;
+        }
+
+        if (button.dataset.sessionAction !== "permanent-delete" || !window.confirm(
+          "Permanently delete the session from " + session.date + " (" + session.wpm +
+          " WPM, " + session.accuracy + "% accuracy)? This cannot be undone."
+        )) return;
+        recycleBinSessions.splice(index, 1);
+        localStorage.setItem("keyflowRecycleBin", JSON.stringify(recycleBinSessions));
+        renderHistory();
+        renderProgressChart();
+        return;
+      }
+
+      if (button.dataset.sessionAction !== "move-to-bin" || !window.confirm(
+        "Move the session from " + session.date + " (" + session.wpm + " WPM, " +
+        session.accuracy + "% accuracy) to the recycle bin? You can restore it or permanently delete it there."
       )) return;
-      sessions.splice(index, 1);
+      recycleBinSessions.unshift(sessions.splice(index, 1)[0]);
       localStorage.setItem("keyflowSessions", JSON.stringify(sessions));
+      localStorage.setItem("keyflowRecycleBin", JSON.stringify(recycleBinSessions));
       renderHistory();
       renderProgressChart();
     });
 
     clearHistoryButton.addEventListener("click", () => {
-      if (!window.confirm("Delete all recent sessions?")) return;
+      if (!window.confirm(
+        "Move all recent sessions to the recycle bin? You can restore them or permanently delete them there."
+      )) return;
+      recycleBinSessions = sessions.concat(recycleBinSessions);
       sessions = [];
       localStorage.setItem("keyflowSessions", JSON.stringify(sessions));
+      localStorage.setItem("keyflowRecycleBin", JSON.stringify(recycleBinSessions));
+      renderHistory();
+      renderProgressChart();
+    });
+
+    recycleBinButton.addEventListener("click", () => {
+      showingRecycleBin = !showingRecycleBin;
+      renderHistory();
+    });
+
+    emptyRecycleBinButton.addEventListener("click", () => {
+      if (!recycleBinSessions.length || !window.confirm(
+        "Permanently delete all sessions in the recycle bin? This cannot be undone."
+      )) return;
+      recycleBinSessions = [];
+      localStorage.setItem("keyflowRecycleBin", JSON.stringify(recycleBinSessions));
       renderHistory();
       renderProgressChart();
     });
