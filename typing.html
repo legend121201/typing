@@ -900,6 +900,15 @@
       font-weight: 700;
       line-height: 1.45;
     }
+    .done-overlay .feedback-message.speed-tier-40 { color: var(--success); }
+    .done-overlay .feedback-message.speed-tier-60 {
+      color: var(--success);
+      filter: brightness(1.15);
+    }
+    .done-overlay .feedback-message.speed-tier-80 {
+      color: var(--success);
+      filter: brightness(1.3);
+    }
 
     .try-again {
       border: 0;
@@ -2267,6 +2276,7 @@
       progressBar.style.width = "0";
       doneOverlay.classList.remove("visible");
       feedbackMessage.textContent = "";
+      feedbackMessage.classList.remove("speed-tier-40", "speed-tier-60", "speed-tier-80");
       focusGroup.disabled = practiceType === "skill";
       keyGroupControl.hidden = practiceType === "skill";
       document.body.classList.toggle("skill-test-active", practiceType === "skill");
@@ -2433,9 +2443,19 @@
             : stats.wpm >= 30
               ? "Good progress! You're getting closer to the average typing speed."
               : "Keep practicing! Your typing speed is building.";
-      feedbackMessage.textContent = stats.accuracy < 80
-        ? "You must focus on accuracy before speed."
-        : speedFeedback;
+      feedbackMessage.classList.remove("speed-tier-40", "speed-tier-60", "speed-tier-80");
+      if (stats.accuracy < 80) {
+        feedbackMessage.textContent = "You must focus on accuracy before speed.";
+      } else {
+        feedbackMessage.textContent = speedFeedback;
+        if (stats.wpm >= 80) {
+          feedbackMessage.classList.add("speed-tier-80");
+        } else if (stats.wpm >= 60) {
+          feedbackMessage.classList.add("speed-tier-60");
+        } else if (stats.wpm >= 40) {
+          feedbackMessage.classList.add("speed-tier-40");
+        }
+      }
       doneOverlay.classList.add("visible");
 
       sessions.unshift({
