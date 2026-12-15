@@ -390,7 +390,7 @@
 
     .letter-control select:disabled {
       opacity: 0.6;
-      cursor: not-allowed;
+      cursor: pointer;
     }
 
     .key-group-control {
@@ -439,7 +439,7 @@
     .typing-area {
       position: relative;
       min-height: 310px;
-      cursor: text;
+      cursor: pointer;
       outline: none;
       overflow-anchor: none;
     }
@@ -503,6 +503,10 @@
       border-radius: 3px;
       filter: none;
     }
+    .char.upcoming-word:not(.correct):not(.wrong) {
+      color: var(--accent);
+      filter: none;
+    }
     .char.word-complete-correct {
       color: var(--success);
       filter: brightness(1.2) saturate(1.12);
@@ -518,15 +522,9 @@
       filter: none;
       text-shadow: none;
     }
-    .char:not(.correct):not(.wrong):not(.current) {
+    .char:not(.correct):not(.wrong) {
       filter: var(--untyped-filter, none);
     }
-    .char.current {
-      box-shadow: inset 2px 0 0 var(--cursor-color, var(--accent));
-      animation: blink 1s steps(1) infinite;
-    }
-
-    @keyframes blink { 50% { box-shadow: inset 2px 0 0 transparent; } }
 
     #typingInput {
       position: absolute;
@@ -1077,14 +1075,10 @@
               <span>Incorrect letters</span>
               <input id="wrongColorSetting" type="color" aria-label="Incorrect letter color">
             </label>
-            <label class="setting-color" for="cursorColorSetting">
-              <span>Typing cursor</span>
-              <input id="cursorColorSetting" type="color" aria-label="Typing cursor color">
-            </label>
           </div>
           <div class="settings-preview" aria-live="polite">
             <span class="settings-preview-title">Text preview</span>
-            <div class="settings-preview-text"><span class="char correct">typed</span><span class="char"> upcoming</span><span class="char wrong"> typo</span><span class="char current"> cursor</span></div>
+            <div class="settings-preview-text"><span class="char correct">typed</span><span class="char"> upcoming</span><span class="char wrong"> typo</span></div>
             <small class="settings-preview-note">Correct-letter color also appears on the text after you type it.</small>
           </div>
           <button class="reset-settings" id="resetSettings" type="button">Reset settings</button>
@@ -1762,8 +1756,7 @@
     const colorSettings = [
       { id: "typedColorSetting", key: "typedColor", property: "--typed-color", fallback: "--correct" },
       { id: "untypedColorSetting", key: "untypedColor", property: "--untyped-color", fallback: null },
-      { id: "wrongColorSetting", key: "wrongColor", property: "--wrong-color", fallback: "--wrong" },
-      { id: "cursorColorSetting", key: "cursorColor", property: "--cursor-color", fallback: "--accent" }
+      { id: "wrongColorSetting", key: "wrongColor", property: "--wrong-color", fallback: "--wrong" }
     ];
 
     function readPracticeSettings() {
@@ -1784,8 +1777,7 @@
           : 40,
         typedColor: validColor(settings.typedColor),
         untypedColor: validColor(settings.untypedColor),
-        wrongColor: validColor(settings.wrongColor),
-        cursorColor: validColor(settings.cursorColor)
+        wrongColor: validColor(settings.wrongColor)
       };
     }
 
@@ -1834,8 +1826,8 @@
     let firstIncorrectIndex = -1;
     let wordRanges = [];
     let wordByCharacter = [];
+    let activeWordRange = null;
     let renderedTyped = "";
-    let cursorVisibilityFrame = 0;
     let correctedMistakes = 0;
     let completedCorrect = 0;
     let completedTypedLength = 0;
@@ -1865,25 +1857,9 @@
           wordByCharacter[index] = word;
         }
       });
+      activeWordRange = null;
       renderedTyped = "";
       updateTypedText(typed);
-    }
-
-    function keepCursorVisible(cursorCenter) {
-      const viewportHeight = window.innerHeight;
-      const scrollBoundary = viewportHeight * 0.3;
-      if (cursorCenter >= scrollBoundary && cursorCenter <= viewportHeight - scrollBoundary) return;
-
-      const targetCenter = cursorCenter < scrollBoundary
-        ? viewportHeight * 0.4
-        : viewportHeight * 0.6;
-      const maxScroll = Math.max(0, document.documentElement.scrollHeight - viewportHeight);
-      const targetScroll = Math.max(
-        0,
-        Math.min(maxScroll, window.scrollY + cursorCenter - targetCenter)
-      );
-      const scrollDelta = targetScroll - window.scrollY;
-      if (Math.abs(scrollDelta) > 1) window.scrollTo(0, targetScroll);
     }
 
     function updateTypedText(typed) {
@@ -1939,6 +1915,35 @@
       updateCharacterState(typed.length, typed);
       renderedTyped = typed;
 
+      const activeIndex = firstIncorrectIndex === -1 ? typed.length : firstIncorrectIndex;
+      let activeWordIndex = 0;
+      let activeWordEnd = wordRanges.length;
+      while (activeWordIndex < activeWordEnd) {
+        const middle = Math.floor((activeWordIndex + activeWordEnd) / 2);
+        if (wordRanges[middle].end <= activeIndex) activeWordIndex = middle + 1;
+        else activeWordEnd = middle;
+      }
+      if (activeWordIndex > 0 && activeWordIndex < wordRanges.length) {
+        const previousWord = wordRanges[activeWordIndex - 1];
+        const nextWord = wordRanges[activeWordIndex];
+        let lastSeparatorSpace = -1;
+        for (let index = previousWord.end; index < nextWord.start; index++) {
+          if (/\s/.test(passage[index])) lastSeparatorSpace = index;
+        }
+        if (activeIndex <= lastSeparatorSpace) activeWordIndex--;
+      }
+      const nextActiveWord = wordRanges[activeWordIndex] || null;
+      if (activeWordRange !== nextActiveWord) {
+        const previousActiveWord = activeWordRange;
+        activeWordRange = nextActiveWord;
+        for (const word of [previousActiveWord, nextActiveWord]) {
+          if (!word) continue;
+          for (let index = word.start; index < word.end; index++) {
+            updateCharacterState(index, typed);
+          }
+        }
+      }
+
       if (practiceType === "words") {
         let low = 0;
         let high = wordRanges.length;
@@ -1949,16 +1954,11 @@
         }
         wordProgress.textContent = low + "/3";
       }
-
-      if (started && previousTyped !== typed) {
-        scheduleCursorVisibility();
-      }
     }
 
     function updateCharacterState(index, typed) {
       if (index < 0 || index >= chars.length) return;
       let className = "char";
-      const currentIndex = firstIncorrectIndex === -1 ? typed.length : firstIncorrectIndex;
       if (index < typed.length) {
         className += typed[index] === passage[index] ? " correct" : " wrong";
         const word = wordByCharacter[index];
@@ -1968,20 +1968,8 @@
             : " word-complete-incorrect";
         }
       }
-      if (index === currentIndex) className += " current";
+      if (wordByCharacter[index] === activeWordRange) className += " upcoming-word";
       chars[index].className = className;
-    }
-
-    function scheduleCursorVisibility() {
-      if (cursorVisibilityFrame) return;
-      cursorVisibilityFrame = requestAnimationFrame(() => {
-        cursorVisibilityFrame = 0;
-        const cursorIndex = firstIncorrectIndex === -1 ? renderedTyped.length : firstIncorrectIndex;
-        const cursor = chars[cursorIndex];
-        if (!cursor || !started) return;
-        const bounds = cursor.getBoundingClientRect();
-        keepCursorVisible((bounds.top + bounds.bottom) / 2);
-      });
     }
 
     function applyPracticeSettings() {
@@ -2405,6 +2393,12 @@
       accuracyElement.textContent = stats.accuracy + "%";
       const progress = Math.min(100, ((duration - timeLeft) / duration) * 100);
       progressBar.style.width = progress + "%";
+    }
+
+    function recordRejectedTypingMistake(count = 1) {
+      if (finished) return;
+      correctedMistakes += count;
+      updateLiveStats();
     }
 
     function startCountdown() {
@@ -2931,6 +2925,7 @@
           if (incorrectIndex !== -1) {
             if (event.key !== passage[incorrectIndex]) {
               event.preventDefault();
+              recordRejectedTypingMistake();
               return;
             }
 
@@ -2948,6 +2943,7 @@
 
           if (typingInput.value.length >= passage.length) {
             event.preventDefault();
+            recordRejectedTypingMistake();
             return;
           }
         }
@@ -3075,12 +3071,21 @@
           (!isAppendInput && !typed.startsWith(acceptedTyped))) {
         typingInput.value = acceptedTyped;
         typingInput.setSelectionRange(acceptedTyped.length, acceptedTyped.length);
+        if (typeof event.inputType === "string" && event.inputType.startsWith("insert")) {
+          recordRejectedTypingMistake(
+            typeof event.data === "string"
+              ? Math.max(1, event.data.length)
+              : 1
+          );
+        }
         return;
       }
 
       if (firstIncorrectIndex !== -1 && typed.length > acceptedTyped.length) {
+        const rejectedCharacters = typed.length - acceptedTyped.length;
         typingInput.value = acceptedTyped;
         typingInput.setSelectionRange(acceptedTyped.length, acceptedTyped.length);
+        recordRejectedTypingMistake(rejectedCharacters);
         return;
       }
 
@@ -3101,6 +3106,9 @@
           isBeyondPassage ? invalidIndex : invalidIndex + 1
         );
         if (!isBeyondPassage) firstIncorrectIndex = invalidAbsoluteIndex;
+        const rejectedCharacters = addedText.length - invalidIndex -
+          (isBeyondPassage ? 0 : 1);
+        if (rejectedCharacters > 0) correctedMistakes += rejectedCharacters;
       }
       if (typingInput.value.length > passage.length) {
         typingInput.value = typingInput.value.slice(0, passage.length);
@@ -3346,8 +3354,7 @@
         unlockWpm: 40,
         typedColor: null,
         untypedColor: null,
-        wrongColor: null,
-        cursorColor: null
+        wrongColor: null
       };
       applyPracticeSettings();
       syncSettingsControls();
