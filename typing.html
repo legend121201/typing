@@ -727,6 +727,44 @@
       line-height: 1.5;
     }
 
+    .weekly-results {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .weekly-results h3 {
+      margin: 0 0 4px;
+      font-size: 14px;
+    }
+
+    .weekly-results-week,
+    .weekly-results-message,
+    .weekly-result-metric span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .weekly-results-week,
+    .weekly-results-message { margin: 0 0 10px; }
+
+    .weekly-results-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .weekly-result-metric {
+      display: grid;
+      gap: 3px;
+    }
+
+    .weekly-result-metric strong {
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
+    }
+
     .progress-legend { gap: 18px; }
 
     .progress-legend-item {
@@ -748,32 +786,6 @@
       display: flex;
       gap: 30px;
       margin: 0 0 12px;
-    }
-
-    .progress-period {
-      display: flex;
-      gap: 6px;
-      padding: 4px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: black;
-    }
-
-    .progress-period button {
-      border: 0;
-      border-radius: 7px;
-      padding: 7px 11px;
-      color: var(--muted);
-      background: transparent;
-      cursor: pointer;
-      font: inherit;
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    .progress-period button.active {
-      color: darkgreen;
-      background: var(--ink);
     }
 
     .progress-metric {
@@ -843,6 +855,13 @@
       vector-effect: non-scaling-stroke;
     }
 
+    .progress-chart .chart-no-data-dot {
+      fill: var(--panel);
+      stroke: var(--muted);
+      stroke-dasharray: 2 2;
+      opacity: 0.65;
+    }
+
     .progress-chart .chart-dot:hover { r: 6; }
 
     .progress-empty {
@@ -881,11 +900,6 @@
     .delete-session:hover {
       color: var(--wrong);
       border-color: var(--wrong);
-    }
-
-    .restore-session:hover {
-      color: var(--success);
-      border-color: var(--success);
     }
 
     .done-overlay {
@@ -1167,13 +1181,26 @@
             <h2 id="historyTitle">Recent sessions</h2>
             <div class="history-actions">
               <button class="clear-history" id="clearHistoryButton" type="button" hidden>Clear all</button>
-              <button class="clear-history" id="recycleBinButton" type="button">Recycle bin (0)</button>
-              <button class="clear-history" id="emptyRecycleBinButton" type="button" hidden>Empty bin</button>
             </div>
           </div>
           <div class="history-list" id="history">
             <div class="history-row"><span>No sessions yet</span></div>
           </div>
+          <section class="weekly-results" aria-labelledby="weeklyResultsTitle">
+            <h3 id="weeklyResultsTitle">Previous week</h3>
+            <p class="weekly-results-week" id="weeklyResultsWeek">No completed week yet</p>
+            <div class="weekly-results-metrics">
+              <div class="weekly-result-metric">
+                <span>Average WPM</span>
+                <strong id="weeklyResultsWpm">--</strong>
+              </div>
+              <div class="weekly-result-metric">
+                <span>Average accuracy</span>
+                <strong id="weeklyResultsAccuracy">--</strong>
+              </div>
+            </div>
+            <p class="weekly-results-message" id="weeklyResultsMessage" role="status">Your first weekly update will appear after the week ends.</p>
+          </section>
         </section>
       </aside>
 
@@ -1181,11 +1208,7 @@
         <div class="progress-heading">
           <div class="progress-title">
             <h2 id="progressTitle">Your progress</h2>
-            <p>Compare your average typing speed and accuracy by week or month for <strong id="progressGroupLabel">All letters</strong>.</p>
-          </div>
-          <div class="progress-period" aria-label="Progress period">
-            <button type="button" class="active" data-progress-period="weekly" aria-pressed="true">Weekly</button>
-            <button type="button" data-progress-period="monthly" aria-pressed="false">Monthly</button>
+            <p>Compare your daily average typing speed and accuracy over the last 7 days for <strong id="progressGroupLabel">All letters</strong>.</p>
           </div>
         </div>
         <div class="progress-summary" aria-live="polite">
@@ -1202,7 +1225,7 @@
           <svg class="progress-chart" id="progressChart" viewBox="0 0 860 260" role="img" aria-label="Typing speed and accuracy history"></svg>
           <div class="progress-empty" id="progressEmpty" hidden>
             <strong>Your progress chart starts here</strong>
-            <span>Complete a typing test to see your net WPM and accuracy trends over time.</span>
+            <span>Complete a typing test to see your net WPM and accuracy for the last 7 days.</span>
           </div>
         </div>
         <p class="progress-note">Net WPM is based on correctly typed characters per active minute.</p>
@@ -1595,7 +1618,22 @@
         "jill tasted a dry salad.",
         "a tidy day is easy.",
         "jill is a tidy lady.",
-        "a tired lad is ready."
+        "a tired lad is ready.",
+        "jill tasted salty.",
+        "jeff is dusty.",
+        "lady is little tired artist.",
+        "see site serif.",
+        "elsie likes year.",
+        "jeff is ready.",
+        "style is title.",
+        "study sees style.",
+        "kelly usually see lakes.",
+        "tidy says details daily.",
+        "elsie seas after tree.",
+        "jeff already starts taste.",
+        "yesterday lilies trust style.",
+        "jeff stays yesterday."
+
       ],
       wo: [
         "we will follow a wide road.",
@@ -1729,10 +1767,11 @@
     const progressEmpty = document.getElementById("progressEmpty");
     const progressLatestWpm = document.getElementById("progressLatestWpm");
     const progressLatestAccuracy = document.getElementById("progressLatestAccuracy");
+    const weeklyResultsWeek = document.getElementById("weeklyResultsWeek");
+    const weeklyResultsWpm = document.getElementById("weeklyResultsWpm");
+    const weeklyResultsAccuracy = document.getElementById("weeklyResultsAccuracy");
+    const weeklyResultsMessage = document.getElementById("weeklyResultsMessage");
     const clearHistoryButton = document.getElementById("clearHistoryButton");
-    const recycleBinButton = document.getElementById("recycleBinButton");
-    const emptyRecycleBinButton = document.getElementById("emptyRecycleBinButton");
-    const progressPeriodButtons = document.querySelectorAll("[data-progress-period]");
     const finalWpm = document.getElementById("finalWpm");
     const finalDetails = document.getElementById("finalDetails");
     const feedbackMessage = document.getElementById("feedbackMessage");
@@ -1832,10 +1871,12 @@
     let completedCorrect = 0;
     let completedTypedLength = 0;
     let sessions = readSavedSessions();
-    let recycleBinSessions = readSavedSessions("keyflowRecycleBin");
-    let showingRecycleBin = false;
+    localStorage.removeItem("keyflowRecycleBin");
+    const weeklySummaryStorageKey = "keyflowWeeklySummaries";
+    const trackedWeekStorageKey = "keyflowTrackedWeekStart";
+    let weeklySummaries = readSavedSessions(weeklySummaryStorageKey);
     const maxSavedSessions = 5 * 365;
-    let progressView = "weekly";
+    const maxWeeklySummaries = 5 * 52;
 
     function renderText(typed = "") {
       textElement.innerHTML = "";
@@ -2153,8 +2194,7 @@
           : NaN;
         return Number.isFinite(timestamp) ? timestamp : 0;
       };
-      return [...sessions, ...recycleBinSessions]
-        .sort((left, right) => getTimestamp(right) - getTimestamp(left));
+      return [...sessions].sort((left, right) => getTimestamp(right) - getTimestamp(left));
     }
 
     function updateSkillHint(ready = false) {
@@ -2499,34 +2539,13 @@
     }
 
     function renderHistory() {
-      clearHistoryButton.hidden = showingRecycleBin || sessions.length === 0;
-      recycleBinButton.textContent = showingRecycleBin
-        ? "Recent sessions"
-        : "Recycle bin (" + recycleBinSessions.length + ")";
-      recycleBinButton.setAttribute("aria-pressed", String(showingRecycleBin));
-      emptyRecycleBinButton.hidden = !showingRecycleBin || recycleBinSessions.length === 0;
+      clearHistoryButton.hidden = sessions.length === 0;
       const escapeHtml = value => String(value)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
-      if (showingRecycleBin) {
-        historyTitle.textContent = "Recycle bin";
-        if (!recycleBinSessions.length) {
-          historyElement.innerHTML = '<div class="history-row"><span>Recycle bin is empty.</span></div>';
-          return;
-        }
-        historyElement.innerHTML = recycleBinSessions.map((session, index) => `
-          <div class="history-row" title="${escapeHtml(getSessionGroupLabel(session))}">
-            <span>${escapeHtml(session.date)}</span>
-            <strong>${escapeHtml(session.wpm)} WPM · ${escapeHtml(session.accuracy)}%</strong>
-            <button class="delete-session restore-session" type="button" data-session-action="restore" data-session-index="${index}" aria-label="Restore deleted session ${index + 1}" title="Restore session">↶</button>
-            <button class="delete-session" type="button" data-session-action="permanent-delete" data-session-index="${index}" aria-label="Permanently delete session ${index + 1}" title="Delete permanently">×</button>
-          </div>
-        `).join("");
-        return;
-      }
       const selectedGroupLabel = selectedGroup === "all"
         ? "All letters"
         : wordGroups.find(group => group.id === selectedGroup)?.label || selectedGroup;
@@ -2534,8 +2553,8 @@
       const matchingSessions = sessions
         .map((session, index) => ({ session, index }))
         .filter(({ session }) =>
-          session.group === selectedGroup ||
-          (selectedGroup === "all" && session.practiceType === "skill")
+          selectedGroup === "all" ||
+          session.group === selectedGroup
         );
       if (!matchingSessions.length) {
         historyElement.innerHTML = '<div class="history-row"><span>No sessions yet for ' +
@@ -2546,7 +2565,7 @@
         <div class="history-row" aria-describedby="session-letters-${index}">
           <span>${escapeHtml(session.date)}</span>
           <strong>${escapeHtml(session.wpm)} WPM · ${escapeHtml(session.accuracy)}%</strong>
-          <button class="delete-session" type="button" data-session-action="move-to-bin" data-session-index="${index}" aria-label="Move recent session ${rowIndex + 1} to recycle bin" title="Move to recycle bin">×</button>
+          <button class="delete-session" type="button" data-session-action="delete" data-session-index="${index}" aria-label="Delete recent session ${rowIndex + 1}" title="Delete session">×</button>
           <span class="history-letters" id="session-letters-${index}">${escapeHtml(getSessionGroupLabel(session))}</span>
         </div>
       `).join("");
@@ -2570,6 +2589,159 @@
       start.setHours(0, 0, 0, 0);
       start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
       return start;
+    }
+
+    function getDateKey(date) {
+      return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" +
+        String(date.getDate()).padStart(2, "0");
+    }
+
+    function parseDateKey(value) {
+      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+      const [year, month, day] = value.split("-").map(Number);
+      const date = new Date(year, month - 1, day);
+      return getDateKey(date) === value ? date : null;
+    }
+
+    function getSessionDate(session) {
+      const timestamp = typeof session.timestamp === "string" ? new Date(session.timestamp) : null;
+      return timestamp && !Number.isNaN(timestamp.getTime()) ? timestamp : null;
+    }
+
+    function getWeeklyMessage(skippedDays) {
+      if (skippedDays === 0) return "You practiced every day this week.";
+      if (skippedDays === 1) return "This week you skipped one day without practicing.";
+      return "This week you skipped " + skippedDays + " days without practicing.";
+    }
+
+    function processCompletedWeeks() {
+      const currentWeekStart = getWeekStart(new Date());
+      const currentWeekKey = getDateKey(currentWeekStart);
+      const trackedStart = parseDateKey(localStorage.getItem(trackedWeekStorageKey));
+      const earliestSessionWeek = sessions
+        .map(getSessionDate)
+        .filter(Boolean)
+        .map(getWeekStart)
+        .sort((left, right) => left - right)[0];
+      const latestSummaryWeek = weeklySummaries
+        .map(summary => parseDateKey(summary.weekStart))
+        .filter(Boolean)
+        .sort((left, right) => right - left)[0];
+      let nextWeekToProcess = trackedStart || earliestSessionWeek || currentWeekStart;
+      if (!trackedStart && latestSummaryWeek) {
+        const afterLatestSummary = new Date(latestSummaryWeek);
+        afterLatestSummary.setDate(afterLatestSummary.getDate() + 7);
+        if (afterLatestSummary < nextWeekToProcess) nextWeekToProcess = afterLatestSummary;
+      }
+      const oldestRetainedWeek = new Date(currentWeekStart);
+      oldestRetainedWeek.setDate(oldestRetainedWeek.getDate() - (maxWeeklySummaries - 1) * 7);
+      if (nextWeekToProcess < oldestRetainedWeek) nextWeekToProcess = oldestRetainedWeek;
+
+      const existingWeeks = new Set(weeklySummaries.map(summary => summary.weekStart));
+      let changed = false;
+      while (nextWeekToProcess < currentWeekStart) {
+        const weekKey = getDateKey(nextWeekToProcess);
+        if (!existingWeeks.has(weekKey)) {
+          const weekEnd = new Date(nextWeekToProcess);
+          weekEnd.setDate(weekEnd.getDate() + 7);
+          const weekSessions = sessions.filter(session => {
+            const timestamp = getSessionDate(session);
+            return timestamp && timestamp >= nextWeekToProcess && timestamp < weekEnd;
+          });
+          const validSessions = weekSessions.filter(session => {
+            const wpm = Number(session.wpm);
+            const accuracy = Number(session.accuracy);
+            return Number.isFinite(wpm) && wpm >= 0 &&
+              Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= 100;
+          });
+          const practiceDays = new Set(weekSessions.map(session => getDateKey(getSessionDate(session))));
+          const skippedDays = 7 - practiceDays.size;
+          weeklySummaries.push({
+            weekStart: weekKey,
+            wpm: validSessions.length
+              ? Math.round(validSessions.reduce((total, session) => total + Number(session.wpm), 0) /
+                validSessions.length)
+              : null,
+            accuracy: validSessions.length
+              ? Math.round(validSessions.reduce((total, session) => total + Number(session.accuracy), 0) /
+                validSessions.length)
+              : null,
+            practicedDays: practiceDays.size,
+            skippedDays,
+            message: getWeeklyMessage(skippedDays)
+          });
+          existingWeeks.add(weekKey);
+          changed = true;
+        }
+        nextWeekToProcess.setDate(nextWeekToProcess.getDate() + 7);
+      }
+
+      const sessionCountBeforeCleanup = sessions.length;
+      sessions = sessions.filter(session => {
+        const timestamp = getSessionDate(session);
+        return !timestamp || timestamp >= currentWeekStart;
+      });
+      if (sessions.length !== sessionCountBeforeCleanup) changed = true;
+
+      if (changed) {
+        weeklySummaries = weeklySummaries
+          .sort((left, right) => left.weekStart.localeCompare(right.weekStart))
+          .slice(-maxWeeklySummaries);
+        localStorage.setItem(weeklySummaryStorageKey, JSON.stringify(weeklySummaries));
+        localStorage.setItem("keyflowSessions", JSON.stringify(sessions));
+      }
+      localStorage.setItem(trackedWeekStorageKey, currentWeekKey);
+      return changed;
+    }
+
+    function renderWeeklyResults() {
+      const sortedSummaries = [...weeklySummaries].sort((left, right) =>
+        right.weekStart.localeCompare(left.weekStart)
+      );
+      const latestSummary = sortedSummaries[0];
+      if (!latestSummary) {
+        weeklyResultsWeek.textContent = "No completed week yet";
+        weeklyResultsWpm.textContent = "--";
+        weeklyResultsAccuracy.textContent = "--";
+        weeklyResultsMessage.textContent = "Your first weekly update will appear after the week ends.";
+        return;
+      }
+      const weekStart = parseDateKey(latestSummary.weekStart);
+      if (weekStart) {
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekEnd.getDate() + 6);
+        weeklyResultsWeek.textContent =
+          weekStart.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " – " +
+          weekEnd.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+      }
+      weeklyResultsWpm.textContent =
+        Number.isFinite(latestSummary.wpm) ? latestSummary.wpm + " WPM" : "No sessions";
+      weeklyResultsAccuracy.textContent =
+        Number.isFinite(latestSummary.accuracy) ? latestSummary.accuracy + "%" : "No sessions";
+      weeklyResultsMessage.textContent = latestSummary.message;
+    }
+
+    let weekRolloverTimer = null;
+    function scheduleWeekRollover() {
+      clearTimeout(weekRolloverTimer);
+      const nextWeekStart = getWeekStart(new Date());
+      nextWeekStart.setDate(nextWeekStart.getDate() + 7);
+      weekRolloverTimer = setTimeout(() => {
+        processCompletedWeeks();
+        renderHistory();
+        renderWeeklyResults();
+        renderProgressChart();
+        scheduleWeekRollover();
+      }, Math.max(0, nextWeekStart.getTime() - Date.now() + 100));
+    }
+
+    function refreshCompletedWeeks() {
+      if (processCompletedWeeks()) {
+        renderHistory();
+        renderWeeklyResults();
+        renderProgressChart();
+      }
+      scheduleWeekRollover();
     }
 
     function getWeeklyAverageWpm(groupId) {
@@ -2599,16 +2771,15 @@
 
     function renderProgressChart() {
       const now = new Date();
+      const windowStart = new Date(now);
+      windowStart.setHours(0, 0, 0, 0);
+      windowStart.setDate(windowStart.getDate() - 6);
       const selectedGroupLabel = selectedGroup === "all"
         ? "All letters"
         : wordGroups.find(group => group.id === selectedGroup)?.label || selectedGroup;
       document.getElementById("progressGroupLabel").textContent = selectedGroupLabel;
-      const chartSessions = getSessionsForProgress().map((session, index) => {
-        let timestamp = typeof session.timestamp === "string" ? new Date(session.timestamp) : null;
-        if (!timestamp || Number.isNaN(timestamp.getTime())) {
-          timestamp = new Date(now);
-          timestamp.setDate(timestamp.getDate() - index);
-        }
+      const chartSessions = getSessionsForProgress().map(session => {
+        const timestamp = typeof session.timestamp === "string" ? new Date(session.timestamp) : null;
         return {
           wpm: Number(session.wpm),
           accuracy: Number(session.accuracy),
@@ -2617,6 +2788,10 @@
         };
       }).filter(session =>
         (selectedGroup === "all" || session.group === selectedGroup) &&
+        session.timestamp &&
+        !Number.isNaN(session.timestamp.getTime()) &&
+        session.timestamp >= windowStart &&
+        session.timestamp <= now &&
         Number.isFinite(session.wpm) &&
         Number.isFinite(session.accuracy) &&
         session.wpm >= 0 &&
@@ -2624,30 +2799,30 @@
         session.accuracy <= 100
       );
       progressChart.replaceChildren();
-      if (chartSessions.length === 0) {
-        progressChart.setAttribute("hidden", "");
-      } else {
-        progressChart.removeAttribute("hidden");
-      }
+      progressChart.removeAttribute("hidden");
       progressEmpty.hidden = chartSessions.length > 0;
       if (!chartSessions.length) {
         progressLatestWpm.textContent = "--";
         progressLatestAccuracy.textContent = "--";
-        return;
+      } else {
+        const latestSession = chartSessions[0];
+        progressLatestWpm.textContent = Math.round(latestSession.wpm) + " WPM";
+        progressLatestAccuracy.textContent = Math.round(latestSession.accuracy) + "%";
       }
-      const latestSession = chartSessions[0];
-      progressLatestWpm.textContent = Math.round(latestSession.wpm) + " WPM";
-      progressLatestAccuracy.textContent = Math.round(latestSession.accuracy) + "%";
 
       const periodGroups = new Map();
+      for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+        const date = new Date(windowStart);
+        date.setDate(date.getDate() + dayOffset);
+        const key = date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" +
+          String(date.getDate()).padStart(2, "0");
+        periodGroups.set(key, { date, wpm: [], accuracy: [] });
+      }
       chartSessions.forEach(session => {
-        const periodDate = progressView === "monthly"
-          ? new Date(session.timestamp.getFullYear(), session.timestamp.getMonth(), 1)
-          : getWeekStart(session.timestamp);
-        const key = progressView === "monthly"
-          ? periodDate.getFullYear() + "-" + String(periodDate.getMonth() + 1).padStart(2, "0")
-          : periodDate.getFullYear() + "-" + String(periodDate.getMonth() + 1).padStart(2, "0") + "-" +
-            String(periodDate.getDate()).padStart(2, "0");
+        const periodDate = new Date(session.timestamp);
+        periodDate.setHours(0, 0, 0, 0);
+        const key = periodDate.getFullYear() + "-" + String(periodDate.getMonth() + 1).padStart(2, "0") + "-" +
+          String(periodDate.getDate()).padStart(2, "0");
         if (!periodGroups.has(key)) {
           periodGroups.set(key, { date: periodDate, wpm: [], accuracy: [] });
         }
@@ -2658,10 +2833,13 @@
 
       const averages = [...periodGroups.values()].sort((a, b) => a.date - b.date).map(group => ({
         date: group.date,
-        wpm: Math.round(group.wpm.reduce((sum, value) => sum + value, 0) / group.wpm.length),
-        accuracy: Math.round(group.accuracy.reduce((sum, value) => sum + value, 0) / group.accuracy.length)
+        wpm: group.wpm.length
+          ? Math.round(group.wpm.reduce((sum, value) => sum + value, 0) / group.wpm.length)
+          : null,
+        accuracy: group.accuracy.length
+          ? Math.round(group.accuracy.reduce((sum, value) => sum + value, 0) / group.accuracy.length)
+          : null
       }));
-      if (averages.length === 0) return;
 
       const svgNamespace = "http://www.w3.org/2000/svg";
       const createSvgElement = (name, attributes, parent = progressChart) => {
@@ -2673,8 +2851,7 @@
         return element;
       };
       const title = createSvgElement("title", { id: "progressChartTitle" });
-      title.textContent = (progressView === "monthly" ? "Monthly" : "Weekly") +
-        " net WPM and accuracy averages for " + selectedGroupLabel;
+      title.textContent = "Daily net WPM and accuracy averages over the last 7 days for " + selectedGroupLabel;
       progressChart.setAttribute("aria-labelledby", "progressChartTitle");
 
       const chart = { left: 56, right: 804, top: 20, bottom: 212 };
@@ -2682,15 +2859,14 @@
       const chartWidth = chart.right - chart.left;
       const maximumWpm = Math.max(
         40,
-        Math.ceil(Math.max(...averages.map(period => period.wpm)) / 20) * 20
+        Math.ceil(Math.max(0, ...averages.filter(period => Number.isFinite(period.wpm))
+          .map(period => period.wpm)) / 20) * 20
       );
       const points = averages.map((period, index) => ({
         ...period,
-        x: averages.length === 1
-          ? chart.left + chartWidth / 2
-          : chart.left + index * chartWidth / (averages.length - 1),
-        wpmY: chart.bottom - period.wpm / maximumWpm * chartHeight,
-        accuracyY: chart.bottom - period.accuracy / 100 * chartHeight
+        x: chart.left + index * chartWidth / 6,
+        wpmY: Number.isFinite(period.wpm) ? chart.bottom - period.wpm / maximumWpm * chartHeight : null,
+        accuracyY: Number.isFinite(period.accuracy) ? chart.bottom - period.accuracy / 100 * chartHeight : null
       }));
 
       for (let tick = 0; tick <= 4; tick++) {
@@ -2721,34 +2897,51 @@
         accuracyLabel.textContent = Math.round(ratio * 100) + "%";
       }
 
-      const wpmLine = points.map((point, index) =>
-        (index ? "L" : "M") + point.x + " " + point.wpmY
-      ).join(" ");
-      const wpmArea = wpmLine + " L " + points[points.length - 1].x + " " + chart.bottom +
-        " L " + points[0].x + " " + chart.bottom + " Z";
-      createSvgElement("path", {
-        class: "chart-area",
-        d: wpmArea,
-        style: "--chart-fill: rgba(237, 117, 87, 0.12)",
-        "aria-hidden": "true"
+      const getSeriesSegments = key => {
+        const segments = [];
+        let segment = [];
+        points.forEach(point => {
+          if (Number.isFinite(point[key])) {
+            segment.push(point);
+          } else if (segment.length) {
+            segments.push(segment);
+            segment = [];
+          }
+        });
+        if (segment.length) segments.push(segment);
+        return segments;
+      };
+      getSeriesSegments("wpm").filter(segment => segment.length > 1).forEach(segment => {
+        const wpmLine = segment.map((point, index) =>
+          (index ? "L" : "M") + point.x + " " + point.wpmY
+        ).join(" ");
+        const wpmArea = wpmLine + " L " + segment[segment.length - 1].x + " " + chart.bottom +
+          " L " + segment[0].x + " " + chart.bottom + " Z";
+        createSvgElement("path", {
+          class: "chart-area",
+          d: wpmArea,
+          style: "--chart-fill: rgba(237, 117, 87, 0.12)",
+          "aria-hidden": "true"
+        });
       });
 
       const addSeries = (key, color, label) => {
-        const line = points.map((point, index) =>
-          (index ? "L" : "M") + point.x + " " + point[key + "Y"]
-        ).join(" ");
-        createSvgElement("path", {
-          class: "chart-line",
-          d: line,
-          style: "--chart-color: " + color,
-          "aria-hidden": "true"
+        getSeriesSegments(key).filter(segment => segment.length > 1).forEach(segment => {
+          const line = segment.map((point, index) =>
+            (index ? "L" : "M") + point.x + " " + point[key + "Y"]
+          ).join(" ");
+          createSvgElement("path", {
+            class: "chart-line",
+            d: line,
+            style: "--chart-color: " + color,
+            "aria-hidden": "true"
+          });
         });
         points.forEach(point => {
+          if (!Number.isFinite(point[key])) return;
           const value = point[key];
           const unit = key === "wpm" ? " WPM" : "%";
-          const periodLabel = progressView === "monthly"
-            ? point.date.toLocaleDateString(undefined, { month: "long", year: "numeric" })
-            : "Week of " + point.date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+          const periodLabel = point.date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
           const dot = createSvgElement("circle", {
             class: "chart-dot",
             cx: point.x,
@@ -2766,21 +2959,30 @@
       addSeries("wpm", "var(--accent)", "Net WPM");
       addSeries("accuracy", "var(--success)", "Accuracy");
 
-      const dateLabelIndexes = averages.length <= 6
-        ? points.map((_, index) => index)
-        : [...new Set([0, 1, 2, Math.floor((points.length - 1) / 2),
-          points.length - 3, points.length - 2, points.length - 1])];
-      dateLabelIndexes.forEach(index => {
-        const point = points[index];
+      points.forEach(point => {
         const dateLabel = createSvgElement("text", {
           class: "chart-date-label",
           x: point.x,
           y: 244,
           "aria-hidden": "true"
         });
-        dateLabel.textContent = progressView === "monthly"
-          ? point.date.toLocaleDateString(undefined, { month: "short", year: "2-digit" })
-          : point.date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+        dateLabel.textContent = point.date.toLocaleDateString(undefined, { weekday: "short" });
+        if (!Number.isFinite(point.wpm)) {
+          const noDataDot = createSvgElement("circle", {
+            class: "chart-dot chart-no-data-dot",
+            cx: point.x,
+            cy: chart.bottom,
+            r: 4,
+            tabindex: 0,
+            "aria-label": point.date.toLocaleDateString(undefined, {
+              weekday: "long",
+              month: "long",
+              day: "numeric"
+            }) + ": No sessions"
+          });
+          const dotTitle = createSvgElement("title", {}, noDataDot);
+          dotTitle.textContent = "No sessions";
+        }
       });
     }
 
@@ -2788,89 +2990,27 @@
       const button = event.target.closest("button[data-session-index]");
       if (!button) return;
       const index = Number(button.dataset.sessionIndex);
-      const activeSessions = showingRecycleBin ? recycleBinSessions : sessions;
-      if (!Number.isInteger(index) || index < 0 || index >= activeSessions.length) return;
-      const session = activeSessions[index];
-
-      if (showingRecycleBin) {
-        if (button.dataset.sessionAction === "restore") {
-          if (sessions.length >= maxSavedSessions) {
-            window.alert("Session history is full. Move a session to the recycle bin before restoring this one.");
-            return;
-          }
-          recycleBinSessions.splice(index, 1);
-          sessions.push(session);
-          const getTimestamp = item => {
-            const timestamp = Date.parse(item.timestamp || "");
-            return Number.isFinite(timestamp) ? timestamp : 0;
-          };
-          sessions.sort((left, right) => getTimestamp(right) - getTimestamp(left));
-          localStorage.setItem("keyflowSessions", JSON.stringify(sessions));
-          localStorage.setItem("keyflowRecycleBin", JSON.stringify(recycleBinSessions));
-          renderHistory();
-          renderProgressChart();
-          return;
-        }
-
-        if (button.dataset.sessionAction !== "permanent-delete" || !window.confirm(
-          "Permanently delete the session from " + session.date + " (" + session.wpm +
-          " WPM, " + session.accuracy + "% accuracy)? This cannot be undone."
-        )) return;
-        recycleBinSessions.splice(index, 1);
-        localStorage.setItem("keyflowRecycleBin", JSON.stringify(recycleBinSessions));
-        renderHistory();
-        renderProgressChart();
-        return;
-      }
-
-      if (button.dataset.sessionAction !== "move-to-bin" || !window.confirm(
-        "Move the session from " + session.date + " (" + session.wpm + " WPM, " +
-        session.accuracy + "% accuracy) to the recycle bin? You can restore it or permanently delete it there."
+      if (!Number.isInteger(index) || index < 0 || index >= sessions.length ||
+          button.dataset.sessionAction !== "delete") return;
+      const session = sessions[index];
+      if (!window.confirm(
+        "Permanently delete the session from " + session.date + " (" + session.wpm +
+        " WPM, " + session.accuracy + "% accuracy)? This cannot be undone."
       )) return;
-      recycleBinSessions.unshift(sessions.splice(index, 1)[0]);
+      sessions.splice(index, 1);
       localStorage.setItem("keyflowSessions", JSON.stringify(sessions));
-      localStorage.setItem("keyflowRecycleBin", JSON.stringify(recycleBinSessions));
       renderHistory();
       renderProgressChart();
     });
 
     clearHistoryButton.addEventListener("click", () => {
       if (!window.confirm(
-        "Move all recent sessions to the recycle bin? You can restore them or permanently delete them there."
+        "Permanently delete all recent sessions? This cannot be undone."
       )) return;
-      recycleBinSessions = sessions.concat(recycleBinSessions);
       sessions = [];
       localStorage.setItem("keyflowSessions", JSON.stringify(sessions));
-      localStorage.setItem("keyflowRecycleBin", JSON.stringify(recycleBinSessions));
       renderHistory();
       renderProgressChart();
-    });
-
-    recycleBinButton.addEventListener("click", () => {
-      showingRecycleBin = !showingRecycleBin;
-      renderHistory();
-    });
-
-    emptyRecycleBinButton.addEventListener("click", () => {
-      if (!recycleBinSessions.length || !window.confirm(
-        "Permanently delete all sessions in the recycle bin? This cannot be undone."
-      )) return;
-      recycleBinSessions = [];
-      localStorage.setItem("keyflowRecycleBin", JSON.stringify(recycleBinSessions));
-      renderHistory();
-      renderProgressChart();
-    });
-
-    progressPeriodButtons.forEach(button => {
-      button.addEventListener("click", () => {
-        progressView = button.dataset.progressPeriod;
-        progressPeriodButtons.forEach(option => {
-          const active = option === button;
-          option.classList.toggle("active", active);
-          option.setAttribute("aria-pressed", String(active));
-        });
-        renderProgressChart();
-      });
     });
 
     typingArea.addEventListener("click", () => typingInput.focus({ preventScroll: true }));
@@ -3364,9 +3504,16 @@
     if (localStorage.getItem("keyflowTheme") === "dark") document.body.classList.add("dark");
     applyPracticeSettings();
     syncSettingsControls();
+    processCompletedWeeks();
     renderHistory();
+    renderWeeklyResults();
     renderProgressChart();
     resetTest();
+    window.addEventListener("focus", refreshCompletedWeeks);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshCompletedWeeks();
+    });
+    scheduleWeekRollover();
   </script>
 </body>
 </html>
