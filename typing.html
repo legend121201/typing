@@ -765,6 +765,12 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .weekly-results-groups {
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
     .progress-legend { gap: 18px; }
 
     .progress-legend-item {
@@ -784,6 +790,7 @@
 
     .progress-summary {
       display: flex;
+      flex-wrap: wrap;
       gap: 30px;
       margin: 0 0 12px;
     }
@@ -1199,6 +1206,7 @@
                 <strong id="weeklyResultsAccuracy">--</strong>
               </div>
             </div>
+            <p class="weekly-results-groups" id="weeklyResultsGroups">Practiced groups: --</p>
             <p class="weekly-results-message" id="weeklyResultsMessage" role="status">Your first weekly update will appear after the week ends.</p>
           </section>
         </section>
@@ -1219,6 +1227,10 @@
           <div class="progress-metric">
             <strong id="progressLatestAccuracy">--</strong>
             <span>latest accuracy</span>
+          </div>
+          <div class="progress-metric">
+            <strong id="progressBestWpm">--</strong>
+            <span>best WPM ever</span>
           </div>
         </div>
         <div class="progress-chart-wrap">
@@ -1767,9 +1779,11 @@
     const progressEmpty = document.getElementById("progressEmpty");
     const progressLatestWpm = document.getElementById("progressLatestWpm");
     const progressLatestAccuracy = document.getElementById("progressLatestAccuracy");
+    const progressBestWpm = document.getElementById("progressBestWpm");
     const weeklyResultsWeek = document.getElementById("weeklyResultsWeek");
     const weeklyResultsWpm = document.getElementById("weeklyResultsWpm");
     const weeklyResultsAccuracy = document.getElementById("weeklyResultsAccuracy");
+    const weeklyResultsGroups = document.getElementById("weeklyResultsGroups");
     const weeklyResultsMessage = document.getElementById("weeklyResultsMessage");
     const clearHistoryButton = document.getElementById("clearHistoryButton");
     const finalWpm = document.getElementById("finalWpm");
@@ -1831,6 +1845,29 @@
       }
     }
 
+    function readUnlockProgress() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(unlockProgressStorageKey) || "null");
+        const bestWpmByGroup = saved && typeof saved === "object" && !Array.isArray(saved) &&
+          saved.bestWpmByGroup && typeof saved.bestWpmByGroup === "object"
+          ? saved.bestWpmByGroup
+          : {};
+        const bestWpmEver = Number(saved?.bestWpmEver);
+        return {
+          bestWpmEver: Number.isFinite(bestWpmEver) && bestWpmEver >= 0
+            ? Math.round(bestWpmEver)
+            : 0,
+          bestWpmByGroup: Object.fromEntries(
+            Object.entries(bestWpmByGroup)
+              .filter(([, wpm]) => Number.isFinite(Number(wpm)))
+              .map(([groupId, wpm]) => [groupId, Math.max(0, Math.round(Number(wpm)))])
+          )
+        };
+      } catch {
+        return { bestWpmEver: 0, bestWpmByGroup: {} };
+      }
+    }
+
     let practiceSettings = readPracticeSettings();
 
     let passage = "";
@@ -1870,7 +1907,9 @@
     let correctedMistakes = 0;
     let completedCorrect = 0;
     let completedTypedLength = 0;
+    const unlockProgressStorageKey = "keyflowUnlockProgress";
     let sessions = readSavedSessions();
+    let unlockProgress = readUnlockProgress();
     localStorage.removeItem("keyflowRecycleBin");
     const weeklySummaryStorageKey = "keyflowWeeklySummaries";
     const trackedWeekStorageKey = "keyflowTrackedWeekStart";
@@ -2524,6 +2563,8 @@
       }
       doneOverlay.classList.add("visible");
 
+      updateUnlockProgress(stats.wpm);
+
       sessions.unshift({
         wpm: stats.wpm,
         accuracy: stats.accuracy,
@@ -2614,6 +2655,24 @@
       return "This week you skipped " + skippedDays + " days without practicing.";
     }
 
+    function getPracticedGroupLabels(weekSessions) {
+      const practicedIds = new Set(
+        weekSessions.map(session =>
+          session.practiceType === "skill"
+            ? "skill"
+            : typeof session.group === "string"
+              ? session.group
+              : null
+        ).filter(Boolean)
+      );
+      const labels = wordGroups
+        .filter(group => practicedIds.has(group.id))
+        .map(group => group.label);
+      if (practicedIds.has("all")) labels.push("All letters");
+      if (practicedIds.has("skill")) labels.push("Skill Test");
+      return labels;
+    }
+
     function processCompletedWeeks() {
       const currentWeekStart = getWeekStart(new Date());
       const currentWeekKey = getDateKey(currentWeekStart);
@@ -2667,6 +2726,7 @@
                 validSessions.length)
               : null,
             practicedDays: practiceDays.size,
+            practicedGroups: getPracticedGroupLabels(weekSessions),
             skippedDays,
             message: getWeeklyMessage(skippedDays)
           });
@@ -2703,6 +2763,7 @@
         weeklyResultsWeek.textContent = "No completed week yet";
         weeklyResultsWpm.textContent = "--";
         weeklyResultsAccuracy.textContent = "--";
+        weeklyResultsGroups.textContent = "Practiced groups: --";
         weeklyResultsMessage.textContent = "Your first weekly update will appear after the week ends.";
         return;
       }
@@ -2718,6 +2779,12 @@
         Number.isFinite(latestSummary.wpm) ? latestSummary.wpm + " WPM" : "No sessions";
       weeklyResultsAccuracy.textContent =
         Number.isFinite(latestSummary.accuracy) ? latestSummary.accuracy + "%" : "No sessions";
+      const practicedGroups = Array.isArray(latestSummary.practicedGroups)
+        ? latestSummary.practicedGroups.filter(label => typeof label === "string")
+        : [];
+      weeklyResultsGroups.textContent = practicedGroups.length
+        ? "Practiced groups: " + practicedGroups.join(", ")
+        : "Practiced groups: No sessions";
       weeklyResultsMessage.textContent = latestSummary.message;
     }
 
@@ -3335,16 +3402,94 @@
       return wordGroups[groupIndex - 1];
     }
 
+    function saveUnlockProgress() {
+      localStorage.setItem(unlockProgressStorageKey, JSON.stringify(unlockProgress));
+    }
+
+    function seedUnlockProgressFromSessions() {
+      let changed = false;
+      sessions.forEach(session => {
+        const wpm = Number(session.wpm);
+        if (!Number.isFinite(wpm) || wpm < 0) return;
+        const roundedWpm = Math.round(wpm);
+        if (roundedWpm > unlockProgress.bestWpmEver) {
+          unlockProgress.bestWpmEver = roundedWpm;
+          changed = true;
+        }
+        if (session.practiceType === "skill") return;
+        const groupId = typeof session.group === "string" ? session.group : null;
+        if (!groupId) return;
+        if (roundedWpm > (unlockProgress.bestWpmByGroup[groupId] || 0)) {
+          unlockProgress.bestWpmByGroup[groupId] = roundedWpm;
+          changed = true;
+        }
+      });
+      if (changed) saveUnlockProgress();
+    }
+
+    function updateUnlockProgress(wpm) {
+      if (!Number.isFinite(wpm) || wpm < 0) return;
+      const roundedWpm = Math.max(0, Math.round(wpm));
+      if (roundedWpm > unlockProgress.bestWpmEver) {
+        unlockProgress.bestWpmEver = roundedWpm;
+      }
+      const groupId = practiceType === "skill" ? null : selectedGroup;
+      if (!groupId) {
+        saveUnlockProgress();
+        renderBestWpm();
+        refreshKeyGroupOptions();
+        return;
+      }
+      const previousBest = unlockProgress.bestWpmByGroup[groupId] || 0;
+      if (roundedWpm > previousBest) {
+        unlockProgress.bestWpmByGroup[groupId] = roundedWpm;
+      }
+      saveUnlockProgress();
+      renderBestWpm();
+      refreshKeyGroupOptions();
+    }
+
+    function renderBestWpm() {
+      progressBestWpm.textContent = unlockProgress.bestWpmEver > 0
+        ? unlockProgress.bestWpmEver + " WPM"
+        : "--";
+    }
+
     function isGroupUnlocked(groupId) {
       const prerequisite = getPrerequisiteGroup(groupId);
       if (!prerequisite) return true;
-      const weeklyAverageWpm = getWeeklyAverageWpm(prerequisite.id);
-      return weeklyAverageWpm !== null && weeklyAverageWpm >= practiceSettings.unlockWpm;
+      const bestWpm = unlockProgress.bestWpmByGroup[prerequisite.id] || 0;
+      return bestWpm >= practiceSettings.unlockWpm;
     }
 
     function isSkillTestUnlocked() {
-      const weeklyAverageWpm = getWeeklyAverageWpm("all");
-      return weeklyAverageWpm !== null && weeklyAverageWpm >= practiceSettings.unlockWpm;
+      const bestWpm = unlockProgress.bestWpmByGroup.all || 0;
+      return bestWpm >= practiceSettings.unlockWpm;
+    }
+
+    function refreshKeyGroupOptions() {
+      [...focusGroup.options].forEach(option => {
+        option.disabled = !isGroupUnlocked(option.value);
+      });
+      if (practiceType === "skill" && !isSkillTestUnlocked()) {
+        practiceType = "sentences";
+        document.querySelectorAll(".practice-type").forEach(item => {
+          item.classList.toggle("active", item.dataset.practice === "sentences");
+        });
+      }
+      if (!isGroupUnlocked(selectedGroup)) {
+        selectedGroup = "ei";
+        focusGroup.value = "ei";
+        if (practiceType === "skill") {
+          practiceType = "sentences";
+          document.querySelectorAll(".practice-type").forEach(item => {
+            item.classList.toggle("active", item.dataset.practice === "sentences");
+          });
+        }
+        resetTest();
+      } else {
+        focusGroup.value = selectedGroup;
+      }
     }
 
     let unlockMessageTimer = null;
@@ -3369,8 +3514,8 @@
 
     function showSkillTestLockedMessage() {
       showUnlockMessage(
-        "Skill Test unlocks after you reach an average of " + practiceSettings.unlockWpm +
-          " WPM in All Letters practice this week."
+        "Skill Test unlocks after you reach " + practiceSettings.unlockWpm +
+          " WPM in All Letters practice."
       );
     }
 
@@ -3468,6 +3613,7 @@
       practiceSettings.unlockWpm = Number(unlockWpmSetting.value);
       unlockWpmValue.textContent = practiceSettings.unlockWpm + " WPM";
       savePracticeSettings();
+      refreshKeyGroupOptions();
     });
 
     document.getElementById("resetUnlockWpm").addEventListener("click", () => {
@@ -3475,6 +3621,7 @@
       unlockWpmSetting.value = 40;
       unlockWpmValue.textContent = "40 WPM";
       savePracticeSettings();
+      refreshKeyGroupOptions();
     });
 
     colorSettings.forEach(setting => {
@@ -3499,12 +3646,16 @@
       applyPracticeSettings();
       syncSettingsControls();
       savePracticeSettings();
+      refreshKeyGroupOptions();
     });
 
     if (localStorage.getItem("keyflowTheme") === "dark") document.body.classList.add("dark");
     applyPracticeSettings();
     syncSettingsControls();
+    seedUnlockProgressFromSessions();
+    renderBestWpm();
     processCompletedWeeks();
+    refreshKeyGroupOptions();
     renderHistory();
     renderWeeklyResults();
     renderProgressChart();
