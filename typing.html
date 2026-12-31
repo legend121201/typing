@@ -1144,7 +1144,7 @@
 
         <div class="typing-area" id="typingArea" tabindex="0" aria-label="Typing test">
           <input id="typingInput" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type the displayed text">
-          <div class="word-hint" id="wordHint" hidden>Type all three words, then press <kbd>Enter</kbd> to continue.<br>try to get 35 accuracy<br><span class="word-progress" id="wordProgress">0/3</span></div>
+          <div class="word-hint" id="wordHint" hidden>Type all three words, then press <kbd>Enter</kbd> to continue.<br>Try to reach 80% accuracy.<br><span class="word-progress" id="wordProgress">0/3</span></div>
           <div class="word-hint" id="sentenceHint" hidden>Type the sentence, then press Enter to continue.</div>
           <div class="word-hint" id="skillHint" hidden>Type three sentences, then press Enter to continue.</div>
           <div class="word-feedback" id="wordFeedback" aria-live="polite"></div>
@@ -1207,7 +1207,7 @@
               </div>
             </div>
             <p class="weekly-results-groups" id="weeklyResultsGroups">Practiced groups: --</p>
-            <p class="weekly-results-message" id="weeklyResultsMessage" role="status">Your first weekly update will appear after the week ends.</p>
+            <p class="weekly-results-message" id="weeklyResultsMessage" role="status">Your first weekly update will appear after the current week ends.</p>
           </section>
         </section>
       </aside>
@@ -2764,7 +2764,7 @@
         weeklyResultsWpm.textContent = "--";
         weeklyResultsAccuracy.textContent = "--";
         weeklyResultsGroups.textContent = "Practiced groups: --";
-        weeklyResultsMessage.textContent = "Your first weekly update will appear after the week ends.";
+        weeklyResultsMessage.textContent = "Your first weekly update will appear after the current week ends.";
         return;
       }
       const weekStart = parseDateKey(latestSummary.weekStart);
