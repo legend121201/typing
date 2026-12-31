@@ -2650,9 +2650,9 @@
     }
 
     function getWeeklyMessage(skippedDays) {
-      if (skippedDays === 0) return "You practiced every day this week.";
-      if (skippedDays === 1) return "This week you skipped one day without practicing.";
-      return "This week you skipped " + skippedDays + " days without practicing.";
+      if (skippedDays === 0) return "You practiced every day of the previous week.";
+      if (skippedDays === 1) return "The previous week, you skipped one day without practicing.";
+      return "The previous week, you skipped " + skippedDays + " days without practicing.";
     }
 
     function getPracticedGroupLabels(weekSessions) {
